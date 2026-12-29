@@ -29,10 +29,12 @@ export class PumpInteractionSystem {
         continue;
       }
 
-      // Allow free parcels (not already settled in a cistern) to be drawn into an active intake
+      // Allow free parcels to be drawn into an active intake (CW) or discharge (CCW reverse)
       if (p.state === 'free') {
         for (const screw of screws) {
-          if (screw.spinVelocity <= 0.3) {
+          const isForward = screw.spinVelocity > 0.3;
+          const isReverse = screw.spinVelocity < -0.3;
+          if (!isForward && !isReverse) {
             continue;
           }
           const currentCount = screwCounts.get(screw) ?? 0;
@@ -40,9 +42,10 @@ export class PumpInteractionSystem {
             continue;
           }
 
-          const { intake } = screw.getEndpoints();
-          const dx = intake.x - p.x;
-          const dy = intake.y - p.y;
+          const { intake, discharge } = screw.getEndpoints();
+          const mouth = isForward ? intake : discharge;
+          const dx = mouth.x - p.x;
+          const dy = mouth.y - p.y;
           const dist = Math.hypot(dx, dy);
           const suctionRadius = screw.radius + this.capturePadding + 24;
           const captureRadius = screw.radius + 14;
@@ -50,7 +53,7 @@ export class PumpInteractionSystem {
           if (dist < captureRadius) {
             p.state = 'captured';
             p.capturedBy = screw;
-            p.screwT = 0.03;
+            p.screwT = isForward ? 0.03 : 0.97;
             p.vx = 0;
             p.vy = 0;
             screwCounts.set(screw, currentCount + 1);

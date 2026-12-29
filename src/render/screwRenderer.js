@@ -142,4 +142,42 @@ export function drawArchimedesScrew(ctx, screw) {
   ctx.fill();
 
   ctx.restore();
+
+  // Alignment & trajectory guide for selected screw
+  if (selected) {
+    const { discharge, dir } = screw.getEndpoints();
+    ctx.save();
+    ctx.strokeStyle = 'rgba(158, 42, 32, 0.32)';
+    ctx.setLineDash([4, 5]);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    const speed = 155 + Math.max(0, screw.spinVelocity) * 14;
+    let px = discharge.x + dir.x * 10;
+    let py = discharge.y + dir.y * 10;
+    let vx = dir.x * speed;
+    let vy = dir.y * speed - 24;
+    ctx.moveTo(px, py);
+    for (let i = 0; i < 12; i += 1) {
+      const step = 0.045;
+      vy += 520 * step;
+      px += vx * step;
+      py += vy * step;
+      ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (screw.canTilt) {
+      ctx.fillStyle = 'rgba(74, 63, 53, 0.78)';
+      ctx.font = 'italic 12px Georgia, "Times New Roman", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(
+        `${screw.getTiltDegrees()}° · ${screw.getDirectionLabel()}`,
+        screw.x,
+        screw.y + screw.radius + 14
+      );
+    }
+    ctx.restore();
+  }
 }

@@ -117,6 +117,20 @@ export class ArchimedesScrew {
     );
   }
 
+  getDirectionLabel() {
+    if (this.spinVelocity > 0.25) {
+      return 'CW (Lifting)';
+    }
+    if (this.spinVelocity < -0.25) {
+      return 'CCW (Reversing)';
+    }
+    return 'Idle';
+  }
+
+  getTiltDegrees() {
+    return Math.round((this.angle * 180) / Math.PI);
+  }
+
   update(dt) {
     this.spinPhase += this.spinVelocity * dt;
     const decay = Math.exp(-this.spinDamping * dt);
