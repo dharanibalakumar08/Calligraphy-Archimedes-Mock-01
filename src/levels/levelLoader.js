@@ -31,6 +31,12 @@ export function loadLevelIntoWorld(
   for (const obs of levelConfig.obstacles ?? []) {
     waterSystem.addObstacle({ ...obs });
   }
+  for (const ch of levelConfig.channels ?? []) {
+    waterSystem.addChannel({ ...ch });
+  }
+  for (const gate of levelConfig.gates ?? []) {
+    waterSystem.addGate({ ...gate });
+  }
 
   for (const rCfg of levelConfig.reservoirs) {
     const reservoir = waterSystem.addReservoir(rCfg);

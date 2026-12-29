@@ -66,11 +66,67 @@ export class Reservoir {
   }
 }
 
+export class Channel {
+  constructor({ id, x1, y1, x2, y2, thickness = 10, label = '' }) {
+    this.id = id;
+    this.x1 = x1;
+    this.y1 = y1;
+    this.x2 = x2;
+    this.y2 = y2;
+    this.thickness = thickness;
+    this.label = label;
+  }
+}
+
+export class WaterGate {
+  constructor({
+    id,
+    x,
+    y,
+    w = 18,
+    h = 90,
+    isOpen = false,
+    toggleable = true,
+    maxParcelRadius = null,
+    label = '',
+  }) {
+    this.id = id;
+    this.x = x;
+    this.y = y;
+    this.w = w;
+    this.h = h;
+    this.isOpen = isOpen;
+    this.toggleable = toggleable;
+    this.maxParcelRadius = maxParcelRadius;
+    this.label = label;
+  }
+
+  containsPoint(px, py, pad = 8) {
+    return (
+      px >= this.x - pad &&
+      px <= this.x + this.w + pad &&
+      py >= this.y - pad &&
+      py <= this.y + this.h + pad
+    );
+  }
+
+  blocksParcel(parcel) {
+    if (this.isOpen) {
+      return false;
+    }
+    if (this.maxParcelRadius !== null) {
+      return parcel.radius > this.maxParcelRadius;
+    }
+    return true;
+  }
+}
+
 export class WaterPhysicsSystem {
   constructor(options = {}) {
     this.gravity = options.gravity ?? 520;
     this.drag = options.drag ?? 0.992;
-    this.bounce = options.bounce ?? 0.28;
+    this.bounce = options.bounce ?? 0.26;
+    this.substeps = options.substeps ?? 2;
     this.bounds = options.bounds ?? {
       left: 36,
       right: GAME_CONFIG.logicalWidth - 36,
@@ -81,17 +137,43 @@ export class WaterPhysicsSystem {
     this.parcels = [];
     this.reservoirs = [];
     this.obstacles = [];
+    this.channels = [];
+    this.gates = [];
   }
 
   clear() {
     this.parcels = [];
     this.reservoirs = [];
     this.obstacles = [];
+    this.channels = [];
+    this.gates = [];
   }
 
   addObstacle(rect) {
     this.obstacles.push(rect);
     return rect;
+  }
+
+  addChannel(config) {
+    const channel = config instanceof Channel ? config : new Channel(config);
+    this.channels.push(channel);
+    return channel;
+  }
+
+  addGate(config) {
+    const gate = config instanceof WaterGate ? config : new WaterGate(config);
+    this.gates.push(gate);
+    return gate;
+  }
+
+  toggleGateAt(px, py) {
+    for (const gate of this.gates) {
+      if (gate.toggleable && gate.containsPoint(px, py)) {
+        gate.isOpen = !gate.isOpen;
+        return gate;
+      }
+    }
+    return null;
   }
 
   addReservoir(config) {
@@ -129,26 +211,30 @@ export class WaterPhysicsSystem {
       r.wavePhase += dt * 2.4;
     }
 
-    // Integrate free parcels
-    for (const p of this.parcels) {
-      if (p.state === 'captured' || p.state === 'contaminated') {
-        continue;
+    const stepDt = dt / this.substeps;
+    for (let s = 0; s < this.substeps; s += 1) {
+      for (const p of this.parcels) {
+        if (p.state === 'captured' || p.state === 'contaminated') {
+          continue;
+        }
+
+        p.vy += this.gravity * (p.gravityScale ?? 1) * stepDt;
+        p.vx *= Math.pow(this.drag, stepDt * 60);
+        p.vy *= Math.pow(this.drag, stepDt * 60);
+
+        p.x += p.vx * stepDt;
+        p.y += p.vy * stepDt;
+
+        this._constrainToWorld(p);
+        this._resolveObstacles(p);
+        this._resolveGates(p);
+        this._resolveChannels(p);
+        this._resolveReservoirs(p);
       }
 
-      p.vy += this.gravity * (p.gravityScale ?? 1) * dt;
-      p.vx *= Math.pow(this.drag, dt * 60);
-      p.vy *= Math.pow(this.drag, dt * 60);
-
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-
-      this._constrainToWorld(p);
-      this._resolveObstacles(p);
-      this._resolveReservoirs(p);
+      // Soft parcel-to-parcel liquid repulsion
+      this._resolveParcelRepulsion();
     }
-
-    // Soft parcel-to-parcel liquid repulsion
-    this._resolveParcelRepulsion();
 
     // Update reservoir visual fill levels
     for (const r of this.reservoirs) {
@@ -189,26 +275,73 @@ export class WaterPhysicsSystem {
     }
   }
 
+  _resolveRectCollision(p, rect) {
+    const closestX = Math.max(rect.x, Math.min(p.x, rect.x + rect.w));
+    const closestY = Math.max(rect.y, Math.min(p.y, rect.y + rect.h));
+    const dx = p.x - closestX;
+    const dy = p.y - closestY;
+    const distSq = dx * dx + dy * dy;
+
+    if (distSq < p.radius * p.radius) {
+      const dist = Math.sqrt(distSq) || 0.001;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      const overlap = p.radius - dist;
+      p.x += nx * overlap;
+      p.y += ny * overlap;
+
+      const vn = p.vx * nx + p.vy * ny;
+      if (vn < 0) {
+        p.vx -= (1 + this.bounce) * vn * nx;
+        p.vy -= (1 + this.bounce) * vn * ny;
+      }
+    }
+  }
+
   _resolveObstacles(p) {
     for (const obs of this.obstacles) {
-      const closestX = Math.max(obs.x, Math.min(p.x, obs.x + obs.w));
-      const closestY = Math.max(obs.y, Math.min(p.y, obs.y + obs.h));
-      const dx = p.x - closestX;
-      const dy = p.y - closestY;
+      this._resolveRectCollision(p, obs);
+    }
+  }
+
+  _resolveGates(p) {
+    for (const gate of this.gates) {
+      if (gate.blocksParcel(p)) {
+        this._resolveRectCollision(p, gate);
+      }
+    }
+  }
+
+  _resolveChannels(p) {
+    for (const ch of this.channels) {
+      const abx = ch.x2 - ch.x1;
+      const aby = ch.y2 - ch.y1;
+      const lenSq = abx * abx + aby * aby;
+      if (lenSq < 0.0001) {
+        continue;
+      }
+      const apx = p.x - ch.x1;
+      const apy = p.y - ch.y1;
+      const t = Math.max(0, Math.min(1, (apx * abx + apy * aby) / lenSq));
+      const cx = ch.x1 + abx * t;
+      const cy = ch.y1 + aby * t;
+
+      const dx = p.x - cx;
+      const dy = p.y - cy;
+      const minDist = p.radius + ch.thickness * 0.5;
       const distSq = dx * dx + dy * dy;
 
-      if (distSq < p.radius * p.radius) {
+      if (distSq < minDist * minDist) {
         const dist = Math.sqrt(distSq) || 0.001;
         const nx = dx / dist;
         const ny = dy / dist;
-        const overlap = p.radius - dist;
-        p.x += nx * overlap;
-        p.y += ny * overlap;
+        p.x += nx * (minDist - dist);
+        p.y += ny * (minDist - dist);
 
         const vn = p.vx * nx + p.vy * ny;
         if (vn < 0) {
-          p.vx -= (1 + this.bounce) * vn * nx;
-          p.vy -= (1 + this.bounce) * vn * ny;
+          p.vx -= (1 + this.bounce * 0.5) * vn * nx;
+          p.vy -= (1 + this.bounce * 0.5) * vn * ny;
         }
       }
     }

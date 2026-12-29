@@ -158,9 +158,55 @@ export function drawObstacle(ctx, obs) {
   ctx.restore();
 }
 
+export function drawChannel(ctx, ch) {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = PALETTE.inkDark;
+  ctx.lineWidth = ch.thickness;
+  ctx.beginPath();
+  ctx.moveTo(ch.x1, ch.y1);
+  ctx.lineTo(ch.x2, ch.y2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(246, 237, 217, 0.45)';
+  ctx.lineWidth = Math.max(1.5, ch.thickness * 0.25);
+  ctx.beginPath();
+  ctx.moveTo(ch.x1, ch.y1);
+  ctx.lineTo(ch.x2, ch.y2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawWaterGate(ctx, gate) {
+  ctx.save();
+  if (gate.isOpen) {
+    ctx.strokeStyle = 'rgba(74, 63, 53, 0.45)';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(gate.x, gate.y, gate.w, gate.h);
+    ctx.setLineDash([]);
+  } else {
+    ctx.fillStyle =
+      gate.maxParcelRadius !== null
+        ? 'rgba(46, 111, 142, 0.35)'
+        : 'rgba(158, 42, 32, 0.72)';
+    ctx.fillRect(gate.x, gate.y, gate.w, gate.h);
+    ctx.strokeStyle = PALETTE.inkDark;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(gate.x, gate.y, gate.w, gate.h);
+  }
+  ctx.restore();
+}
+
 export function drawWaterSystem(ctx, waterSystem) {
+  for (const ch of waterSystem.channels ?? []) {
+    drawChannel(ctx, ch);
+  }
   for (const obs of waterSystem.obstacles ?? []) {
     drawObstacle(ctx, obs);
+  }
+  for (const gate of waterSystem.gates ?? []) {
+    drawWaterGate(ctx, gate);
   }
   for (const reservoir of waterSystem.reservoirs) {
     drawReservoir(ctx, reservoir);

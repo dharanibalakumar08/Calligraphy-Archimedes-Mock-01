@@ -156,13 +156,18 @@ function bootstrap() {
       } else if (input.wasKeyPressed('KeyR')) {
         loadCurrentLevel();
       } else {
-        // Click to select screw
+        // Click to select screw or toggle a manual water gate
         if (input.pointer.justPressed) {
+          let handled = false;
           for (const screw of session.screws) {
             if (screw.containsPoint(input.pointer.x, input.pointer.y)) {
               selectScrew(screw);
+              handled = true;
               break;
             }
+          }
+          if (!handled) {
+            waterSystem.toggleGateAt(input.pointer.x, input.pointer.y);
           }
         }
 
