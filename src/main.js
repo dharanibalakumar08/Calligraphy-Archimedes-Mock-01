@@ -3,6 +3,7 @@ import { CanvasEngine } from './engine/canvasEngine.js';
 import { GameLoop } from './engine/gameLoop.js';
 import { GAME_STATES, GameStateManager } from './engine/gameState.js';
 import { InputManager } from './engine/inputManager.js';
+import { ProgressionSystem } from './engine/progressionSystem.js';
 import { getLevelConfig, loadLevelIntoWorld } from './levels/levelLoader.js';
 import { InkHazardSystem } from './physics/inkHazardSystem.js';
 import { PumpInteractionSystem } from './physics/pumpInteraction.js';
@@ -51,6 +52,7 @@ function bootstrap() {
   const engine = new CanvasEngine(canvas);
   const input = new InputManager(engine);
   const gameState = new GameStateManager();
+  const progression = new ProgressionSystem();
   const parchment = new ParchmentRenderer(engine.logicalWidth, engine.logicalHeight);
   const waterSystem = new WaterPhysicsSystem();
   const pumpInteraction = new PumpInteractionSystem();
@@ -76,6 +78,7 @@ function bootstrap() {
 
   const session = {
     spiralAngle: 0,
+    levelElapsed: 0,
     screws: [],
     annotations: [],
     instruction: '',
@@ -94,6 +97,7 @@ function bootstrap() {
       thermalSystem,
       inkHazardSystem,
     });
+    session.levelElapsed = 0;
     session.screws = loaded.screws;
     session.annotations = loaded.annotations;
     session.instruction = loaded.instruction;
@@ -138,13 +142,15 @@ function bootstrap() {
       }
 
       for (let i = 0; i < uiButtons.levelCards.length; i += 1) {
-        const hoverCard = input.isPointInRect(uiButtons.levelCards[i]);
+        const unlocked = progression.isUnlocked(i);
+        const hoverCard = unlocked && input.isPointInRect(uiButtons.levelCards[i]);
         if (hoverCard) {
           cursorPointer = true;
         }
         if (
-          input.wasKeyPressed(`Digit${i + 1}`) ||
-          (input.pointer.justPressed && hoverCard)
+          unlocked &&
+          (input.wasKeyPressed(`Digit${i + 1}`) ||
+            (input.pointer.justPressed && hoverCard))
         ) {
           gameState.startLevel(i);
           break;
@@ -213,6 +219,7 @@ function bootstrap() {
         for (const screw of session.screws) {
           screw.update(dt);
         }
+        session.levelElapsed += dt;
         thermalSystem.update(dt, waterSystem);
         pumpInteraction.update(dt, waterSystem, session.screws);
         waterSystem.update(dt);
@@ -222,6 +229,10 @@ function bootstrap() {
         if (failReason) {
           gameState.failLevel(failReason);
         } else if (pumpInteraction.isLevelComplete(waterSystem)) {
+          progression.recordCompletion(gameState.currentLevel.id, {
+            timeSeconds: session.levelElapsed,
+            blotted: inkHazardSystem.contaminatedCount,
+          });
           gameState.completeLevel();
         }
       }
@@ -329,12 +340,18 @@ function bootstrap() {
 
       LEVELS_MANIFEST.forEach((level, idx) => {
         const rect = uiButtons.levelCards[idx];
-        const done = gameState.completedLevels.has(level.id) ? ' ✓' : '';
+        const unlocked = progression.isUnlocked(idx);
+        const rec = progression.getRecord(level.id);
+        const statusText = !unlocked
+          ? ' [Locked]'
+          : rec
+            ? ` · ${'★'.repeat(rec.seals)}${'☆'.repeat(3 - rec.seals)} · ${rec.score} pts`
+            : ' · Unlocked';
         drawCalligraphyButton(
           ctx,
           rect,
-          `Folio ${level.id}: ${level.name}${done}`,
-          input.isPointInRect(rect),
+          `Folio ${level.id}: ${level.name}${statusText}`,
+          unlocked && input.isPointInRect(rect),
           false
         );
       });
@@ -464,17 +481,43 @@ function bootstrap() {
         ctx.fillRect(0, 0, w, h);
         parchment.drawManuscriptFrame(ctx);
 
-        drawWaxSeal(ctx, w / 2, 200, 26, `${level.id}`);
+        drawWaxSeal(ctx, w / 2, 180, 26, `${level.id}`);
         drawCalligraphyText(
           ctx,
           state === GAME_STATES.GAME_COMPLETE
-            ? 'Grand Cistern Mastered'
-            : `Folio ${level.id} Complete`,
+            ? 'Grand Cistern Mastered!'
+            : `Folio ${level.id} Sealed`,
           w / 2,
-          278,
+          248,
           { font: 'italic 44px Georgia, "Times New Roman", serif' }
         );
-        drawInkDivider(ctx, w / 2, 320, 200);
+        drawInkDivider(ctx, w / 2, 286, 210);
+
+        const summary = progression.lastSummary;
+        if (summary) {
+          drawCalligraphyText(
+            ctx,
+            `${'★'.repeat(summary.seals)}${'☆'.repeat(3 - summary.seals)}   ·   Score: ${summary.score}   ·   Time: ${summary.timeSeconds}s`,
+            w / 2,
+            326,
+            {
+              font: '20px Georgia, "Times New Roman", serif',
+              color: PALETTE.inkSoft,
+            }
+          );
+          if (state === GAME_STATES.GAME_COMPLETE) {
+            drawCalligraphyText(
+              ctx,
+              `Campaign Total: ${progression.getTotalScore()} pts (${progression.getTotalSeals()}/15 Seals)`,
+              w / 2,
+              354,
+              {
+                font: 'italic 18px Georgia, "Times New Roman", serif',
+                color: PALETTE.vermilion,
+              }
+            );
+          }
+        }
 
         drawCalligraphyButton(
           ctx,
