@@ -8,10 +8,10 @@ export class ThermalSystem {
     this.zones = [];
   }
 
-  reset(temperature = this.neutralTemp, enabled = true) {
+  reset(temperature = this.neutralTemp, enabled = true, zones = []) {
     this.temperature = Math.max(this.minTemp, Math.min(this.maxTemp, temperature));
     this.enabled = enabled;
-    this.zones = [];
+    this.zones = Array.isArray(zones) ? zones.map((z) => ({ ...z })) : [];
   }
 
   adjustTemperature(delta) {

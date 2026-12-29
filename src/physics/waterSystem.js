@@ -80,11 +80,18 @@ export class WaterPhysicsSystem {
 
     this.parcels = [];
     this.reservoirs = [];
+    this.obstacles = [];
   }
 
   clear() {
     this.parcels = [];
     this.reservoirs = [];
+    this.obstacles = [];
+  }
+
+  addObstacle(rect) {
+    this.obstacles.push(rect);
+    return rect;
   }
 
   addReservoir(config) {
@@ -136,6 +143,7 @@ export class WaterPhysicsSystem {
       p.y += p.vy * dt;
 
       this._constrainToWorld(p);
+      this._resolveObstacles(p);
       this._resolveReservoirs(p);
     }
 
@@ -178,6 +186,31 @@ export class WaterPhysicsSystem {
       p.y = bottom - p.radius;
       p.vy = -Math.abs(p.vy) * this.bounce;
       p.vx *= 0.9;
+    }
+  }
+
+  _resolveObstacles(p) {
+    for (const obs of this.obstacles) {
+      const closestX = Math.max(obs.x, Math.min(p.x, obs.x + obs.w));
+      const closestY = Math.max(obs.y, Math.min(p.y, obs.y + obs.h));
+      const dx = p.x - closestX;
+      const dy = p.y - closestY;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq < p.radius * p.radius) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const overlap = p.radius - dist;
+        p.x += nx * overlap;
+        p.y += ny * overlap;
+
+        const vn = p.vx * nx + p.vy * ny;
+        if (vn < 0) {
+          p.vx -= (1 + this.bounce) * vn * nx;
+          p.vy -= (1 + this.bounce) * vn * ny;
+        }
+      }
     }
   }
 

@@ -59,3 +59,53 @@ export function drawThermalGauge(ctx, thermalSystem, x = 1045, y = 48) {
 
   ctx.restore();
 }
+
+export function drawThermalZones(ctx, thermalSystem) {
+  if (!thermalSystem.zones || thermalSystem.zones.length === 0) {
+    return;
+  }
+
+  for (const zone of thermalSystem.zones) {
+    const isWarm = zone.temperature >= thermalSystem.neutralTemp;
+    ctx.save();
+
+    const grad = ctx.createRadialGradient(
+      zone.x,
+      zone.y,
+      8,
+      zone.x,
+      zone.y,
+      zone.radius
+    );
+    if (isWarm) {
+      grad.addColorStop(0, 'rgba(196, 86, 44, 0.22)');
+      grad.addColorStop(1, 'rgba(196, 86, 44, 0)');
+    } else {
+      grad.addColorStop(0, 'rgba(46, 111, 142, 0.22)');
+      grad.addColorStop(1, 'rgba(46, 111, 142, 0)');
+    }
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = isWarm
+      ? 'rgba(158, 42, 32, 0.38)'
+      : 'rgba(46, 111, 142, 0.38)';
+    ctx.setLineDash([5, 5]);
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (zone.label) {
+      ctx.fillStyle = isWarm ? PALETTE.vermilion : PALETTE.waterCool;
+      ctx.font = 'italic 13px Georgia, "Times New Roman", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(zone.label, zone.x, zone.y);
+    }
+
+    ctx.restore();
+  }
+}

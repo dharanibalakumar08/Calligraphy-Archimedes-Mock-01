@@ -143,7 +143,25 @@ export function drawWaterParcel(ctx, parcel) {
   ctx.restore();
 }
 
+export function drawObstacle(ctx, obs) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(54, 44, 36, 0.85)';
+  ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+
+  ctx.strokeStyle = PALETTE.inkDark;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+
+  ctx.strokeStyle = 'rgba(246, 237, 217, 0.25)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(obs.x + 3, obs.y + 3, Math.max(0, obs.w - 6), Math.max(0, obs.h - 6));
+  ctx.restore();
+}
+
 export function drawWaterSystem(ctx, waterSystem) {
+  for (const obs of waterSystem.obstacles ?? []) {
+    drawObstacle(ctx, obs);
+  }
   for (const reservoir of waterSystem.reservoirs) {
     drawReservoir(ctx, reservoir);
   }

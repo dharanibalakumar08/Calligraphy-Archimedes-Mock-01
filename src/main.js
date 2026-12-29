@@ -15,7 +15,7 @@ import {
 } from './render/calligraphyRenderer.js';
 import { ParchmentRenderer } from './render/parchmentRenderer.js';
 import { drawArchimedesScrew } from './render/screwRenderer.js';
-import { drawThermalGauge } from './render/thermalRenderer.js';
+import { drawThermalGauge, drawThermalZones } from './render/thermalRenderer.js';
 import { drawWaterSystem } from './render/waterRenderer.js';
 
 function drawArchimedesWatermark(ctx, cx, cy, angle) {
@@ -345,6 +345,7 @@ function bootstrap() {
       }
       ctx.restore();
 
+      drawThermalZones(ctx, thermalSystem);
       for (const screw of session.screws) {
         drawArchimedesScrew(ctx, screw);
       }
