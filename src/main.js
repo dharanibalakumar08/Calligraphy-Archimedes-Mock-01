@@ -3,13 +3,20 @@ import { CanvasEngine } from './engine/canvasEngine.js';
 import { GameLoop } from './engine/gameLoop.js';
 import { GAME_STATES, GameStateManager } from './engine/gameState.js';
 import { InputManager } from './engine/inputManager.js';
+import {
+  drawCalligraphyButton,
+  drawCalligraphyText,
+  drawInkDivider,
+  drawWaxSeal,
+} from './render/calligraphyRenderer.js';
+import { ParchmentRenderer } from './render/parchmentRenderer.js';
 
 function drawArchimedesWatermark(ctx, cx, cy, angle) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(angle);
-  ctx.strokeStyle = 'rgba(74, 63, 53, 0.14)';
-  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = 'rgba(74, 63, 53, 0.11)';
+  ctx.lineWidth = 2.4;
   ctx.beginPath();
 
   const turns = 3.2;
@@ -30,32 +37,12 @@ function drawArchimedesWatermark(ctx, cx, cy, angle) {
   ctx.restore();
 }
 
-function drawButton(ctx, rect, label, isHovered, isAccent = false) {
-  ctx.save();
-  ctx.fillStyle = isHovered
-    ? isAccent
-      ? PALETTE.vermilion
-      : PALETTE.inkDark
-    : PALETTE.parchmentMid;
-  ctx.strokeStyle = isAccent ? PALETTE.vermilion : PALETTE.inkDark;
-  ctx.lineWidth = 2;
-
-  ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-  ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
-
-  ctx.fillStyle = isHovered ? PALETTE.parchmentLight : PALETTE.inkDark;
-  ctx.font = '20px Georgia, "Times New Roman", serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, rect.x + rect.w / 2, rect.y + rect.h / 2);
-  ctx.restore();
-}
-
 function bootstrap() {
   const canvas = document.getElementById('game-canvas');
   const engine = new CanvasEngine(canvas);
   const input = new InputManager(engine);
   const gameState = new GameStateManager();
+  const parchment = new ParchmentRenderer(engine.logicalWidth, engine.logicalHeight);
 
   const uiButtons = {
     titleStart: { x: 470, y: 420, w: 340, h: 54 },
@@ -203,36 +190,33 @@ function bootstrap() {
   }
 
   function render(_dt, elapsed, fps) {
-    engine.beginFrame(PALETTE.parchmentLight);
+    engine.beginFrame();
     const { ctx, logicalWidth: w, logicalHeight: h } = engine;
     const state = gameState.currentState;
 
+    parchment.drawBackground(ctx);
     drawArchimedesWatermark(ctx, w / 2, h / 2, session.spiralAngle);
-
-    // Manuscript border
-    ctx.strokeStyle = PALETTE.inkSoft;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(24, 24, w - 48, h - 48);
+    parchment.drawManuscriptFrame(ctx);
 
     if (state === GAME_STATES.TITLE) {
-      ctx.fillStyle = PALETTE.inkDark;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = 'italic 58px Georgia, "Times New Roman", serif';
-      ctx.fillText(GAME_CONFIG.title, w / 2, 260);
+      drawWaxSeal(ctx, w / 2, 168, 28, 'A');
+      drawCalligraphyText(ctx, GAME_CONFIG.title, w / 2, 260, {
+        font: 'italic 58px Georgia, "Times New Roman", serif',
+      });
+      drawInkDivider(ctx, w / 2, 304, 240);
+      drawCalligraphyText(ctx, GAME_CONFIG.subtitle, w / 2, 342, {
+        font: '22px Georgia, "Times New Roman", serif',
+        color: PALETTE.inkSoft,
+      });
 
-      ctx.fillStyle = PALETTE.inkSoft;
-      ctx.font = '22px Georgia, "Times New Roman", serif';
-      ctx.fillText(GAME_CONFIG.subtitle, w / 2, 316);
-
-      drawButton(
+      drawCalligraphyButton(
         ctx,
         uiButtons.titleStart,
         'Begin Manuscript (Enter)',
         input.isPointInRect(uiButtons.titleStart),
         true
       );
-      drawButton(
+      drawCalligraphyButton(
         ctx,
         uiButtons.titleLevels,
         'Select Folio (L)',
@@ -240,16 +224,15 @@ function bootstrap() {
         false
       );
     } else if (state === GAME_STATES.LEVEL_SELECT) {
-      ctx.fillStyle = PALETTE.inkDark;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = 'italic 40px Georgia, "Times New Roman", serif';
-      ctx.fillText('Manuscript Folios', w / 2, 118);
+      drawCalligraphyText(ctx, 'Manuscript Folios', w / 2, 108, {
+        font: 'italic 42px Georgia, "Times New Roman", serif',
+      });
+      drawInkDivider(ctx, w / 2, 146, 220);
 
       LEVELS_MANIFEST.forEach((level, idx) => {
         const rect = uiButtons.levelCards[idx];
         const done = gameState.completedLevels.has(level.id) ? ' ✓' : '';
-        drawButton(
+        drawCalligraphyButton(
           ctx,
           rect,
           `Folio ${level.id}: ${level.name}${done}`,
@@ -258,7 +241,7 @@ function bootstrap() {
         );
       });
 
-      drawButton(
+      drawCalligraphyButton(
         ctx,
         uiButtons.levelBack,
         'Return to Title (Esc)',
@@ -266,21 +249,22 @@ function bootstrap() {
         false
       );
     } else {
-      // PLAYING / PAUSED / COMPLETE base view
       const level = gameState.currentLevel;
 
-      ctx.fillStyle = PALETTE.inkDark;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.font = 'italic 28px Georgia, "Times New Roman", serif';
-      ctx.fillText(`Folio ${level.id} — ${level.name}`, 44, 40);
+      drawCalligraphyText(ctx, `Folio ${level.id} — ${level.name}`, 48, 46, {
+        font: 'italic 28px Georgia, "Times New Roman", serif',
+        align: 'left',
+        baseline: 'top',
+      });
 
       ctx.fillStyle = PALETTE.inkSoft;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
       ctx.font = '15px Georgia, "Times New Roman", serif';
       ctx.fillText(
         'Controls: A/D or ←/→ or Drag/Wheel to Rotate · Q/E or ↑/↓ Temperature · R Reset · P/Esc Pause',
-        44,
-        78
+        48,
+        82
       );
 
       // Interactive control verification dial
@@ -314,28 +298,28 @@ function bootstrap() {
       if (state === GAME_STATES.PAUSED) {
         ctx.fillStyle = 'rgba(246, 237, 217, 0.86)';
         ctx.fillRect(0, 0, w, h);
+        parchment.drawManuscriptFrame(ctx);
 
-        ctx.fillStyle = PALETTE.inkDark;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = 'italic 44px Georgia, "Times New Roman", serif';
-        ctx.fillText('Manuscript Paused', w / 2, 236);
+        drawCalligraphyText(ctx, 'Manuscript Paused', w / 2, 224, {
+          font: 'italic 44px Georgia, "Times New Roman", serif',
+        });
+        drawInkDivider(ctx, w / 2, 266, 180);
 
-        drawButton(
+        drawCalligraphyButton(
           ctx,
           uiButtons.pauseResume,
           'Resume (P / Esc)',
           input.isPointInRect(uiButtons.pauseResume),
           true
         );
-        drawButton(
+        drawCalligraphyButton(
           ctx,
           uiButtons.pauseRestart,
           'Restart Folio (R)',
           input.isPointInRect(uiButtons.pauseRestart),
           false
         );
-        drawButton(
+        drawCalligraphyButton(
           ctx,
           uiButtons.pauseLevels,
           'Select Folio (L)',
@@ -348,27 +332,28 @@ function bootstrap() {
       ) {
         ctx.fillStyle = 'rgba(246, 237, 217, 0.9)';
         ctx.fillRect(0, 0, w, h);
+        parchment.drawManuscriptFrame(ctx);
 
-        ctx.fillStyle = PALETTE.inkDark;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = 'italic 44px Georgia, "Times New Roman", serif';
-        ctx.fillText(
+        drawWaxSeal(ctx, w / 2, 200, 26, `${level.id}`);
+        drawCalligraphyText(
+          ctx,
           state === GAME_STATES.GAME_COMPLETE
             ? 'Grand Cistern Mastered'
             : `Folio ${level.id} Complete`,
           w / 2,
-          280
+          278,
+          { font: 'italic 44px Georgia, "Times New Roman", serif' }
         );
+        drawInkDivider(ctx, w / 2, 320, 200);
 
-        drawButton(
+        drawCalligraphyButton(
           ctx,
           uiButtons.completeNext,
           state === GAME_STATES.GAME_COMPLETE ? 'Return to Title' : 'Next Folio (Enter)',
           input.isPointInRect(uiButtons.completeNext),
           true
         );
-        drawButton(
+        drawCalligraphyButton(
           ctx,
           uiButtons.completeLevels,
           'Select Folio',
@@ -385,8 +370,8 @@ function bootstrap() {
     ctx.fillStyle = 'rgba(74, 63, 53, 0.7)';
     ctx.fillText(
       `${state} · ${w}×${h} · ${Math.round(fps)} FPS · ${elapsed.toFixed(1)}s`,
-      w - 36,
-      h - 34
+      w - 40,
+      h - 36
     );
   }
 
