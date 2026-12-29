@@ -2,14 +2,18 @@ import { ArchimedesScrew } from '../entities/archimedesScrew.js';
 import { LEVEL_1 } from './level1.js';
 import { LEVEL_2 } from './level2.js';
 import { LEVEL_3 } from './level3.js';
+import { LEVEL_4 } from './level4.js';
 
-const LEVEL_REGISTRY = [LEVEL_1, LEVEL_2, LEVEL_3];
+const LEVEL_REGISTRY = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4];
 
 export function getLevelConfig(levelIndex) {
   return LEVEL_REGISTRY[levelIndex] ?? LEVEL_1;
 }
 
-export function loadLevelIntoWorld(levelConfig, { waterSystem, thermalSystem }) {
+export function loadLevelIntoWorld(
+  levelConfig,
+  { waterSystem, thermalSystem, inkHazardSystem }
+) {
   waterSystem.clear();
 
   const thermalCfg = levelConfig.thermal ?? { enabled: false, initialTemp: 20, zones: [] };
@@ -18,6 +22,10 @@ export function loadLevelIntoWorld(levelConfig, { waterSystem, thermalSystem }) 
     Boolean(thermalCfg.enabled),
     thermalCfg.zones ?? []
   );
+
+  if (inkHazardSystem) {
+    inkHazardSystem.reset(levelConfig.hazards ?? []);
+  }
 
   for (const obs of levelConfig.obstacles ?? []) {
     waterSystem.addObstacle({ ...obs });

@@ -4,6 +4,7 @@ import { GameLoop } from './engine/gameLoop.js';
 import { GAME_STATES, GameStateManager } from './engine/gameState.js';
 import { InputManager } from './engine/inputManager.js';
 import { getLevelConfig, loadLevelIntoWorld } from './levels/levelLoader.js';
+import { InkHazardSystem } from './physics/inkHazardSystem.js';
 import { PumpInteractionSystem } from './physics/pumpInteraction.js';
 import { ThermalSystem } from './physics/thermalSystem.js';
 import { WaterPhysicsSystem } from './physics/waterSystem.js';
@@ -13,6 +14,7 @@ import {
   drawInkDivider,
   drawWaxSeal,
 } from './render/calligraphyRenderer.js';
+import { drawInkHazards } from './render/inkHazardRenderer.js';
 import { ParchmentRenderer } from './render/parchmentRenderer.js';
 import { drawArchimedesScrew } from './render/screwRenderer.js';
 import { drawThermalGauge, drawThermalZones } from './render/thermalRenderer.js';
@@ -53,6 +55,7 @@ function bootstrap() {
   const waterSystem = new WaterPhysicsSystem();
   const pumpInteraction = new PumpInteractionSystem();
   const thermalSystem = new ThermalSystem();
+  const inkHazardSystem = new InkHazardSystem();
 
   const uiButtons = {
     titleStart: { x: 470, y: 420, w: 340, h: 54 },
@@ -86,7 +89,11 @@ function bootstrap() {
 
   function loadCurrentLevel() {
     const config = getLevelConfig(gameState.currentLevelIndex);
-    const loaded = loadLevelIntoWorld(config, { waterSystem, thermalSystem });
+    const loaded = loadLevelIntoWorld(config, {
+      waterSystem,
+      thermalSystem,
+      inkHazardSystem,
+    });
     session.screws = loaded.screws;
     session.annotations = loaded.annotations;
     session.instruction = loaded.instruction;
@@ -204,6 +211,7 @@ function bootstrap() {
         thermalSystem.update(dt, waterSystem);
         pumpInteraction.update(dt, waterSystem, session.screws);
         waterSystem.update(dt);
+        inkHazardSystem.update(dt, waterSystem);
 
         if (pumpInteraction.isLevelComplete(waterSystem)) {
           gameState.completeLevel();
@@ -350,6 +358,7 @@ function bootstrap() {
         drawArchimedesScrew(ctx, screw);
       }
       drawWaterSystem(ctx, waterSystem);
+      drawInkHazards(ctx, inkHazardSystem);
       drawThermalGauge(ctx, thermalSystem);
 
       if (state === GAME_STATES.PAUSED) {
