@@ -1,7 +1,8 @@
 import { ArchimedesScrew } from '../entities/archimedesScrew.js';
 import { LEVEL_1 } from './level1.js';
+import { LEVEL_2 } from './level2.js';
 
-const LEVEL_REGISTRY = [LEVEL_1];
+const LEVEL_REGISTRY = [LEVEL_1, LEVEL_2];
 
 export function getLevelConfig(levelIndex) {
   return LEVEL_REGISTRY[levelIndex] ?? LEVEL_1;
