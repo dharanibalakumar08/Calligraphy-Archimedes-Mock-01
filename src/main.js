@@ -3,6 +3,7 @@ import { CanvasEngine } from './engine/canvasEngine.js';
 import { GameLoop } from './engine/gameLoop.js';
 import { GAME_STATES, GameStateManager } from './engine/gameState.js';
 import { InputManager } from './engine/inputManager.js';
+import { WaterPhysicsSystem } from './physics/waterSystem.js';
 import {
   drawCalligraphyButton,
   drawCalligraphyText,
@@ -10,6 +11,7 @@ import {
   drawWaxSeal,
 } from './render/calligraphyRenderer.js';
 import { ParchmentRenderer } from './render/parchmentRenderer.js';
+import { drawWaterSystem } from './render/waterRenderer.js';
 
 function drawArchimedesWatermark(ctx, cx, cy, angle) {
   ctx.save();
@@ -43,6 +45,7 @@ function bootstrap() {
   const input = new InputManager(engine);
   const gameState = new GameStateManager();
   const parchment = new ParchmentRenderer(engine.logicalWidth, engine.logicalHeight);
+  const waterSystem = new WaterPhysicsSystem();
 
   const uiButtons = {
     titleStart: { x: 470, y: 420, w: 340, h: 54 },
@@ -66,6 +69,38 @@ function bootstrap() {
     controlAngle: 0,
     temperature: 20,
   };
+
+  function setupDemoBasins() {
+    waterSystem.clear();
+    const lower = waterSystem.addReservoir({
+      id: 'lower-source',
+      x: 140,
+      y: 500,
+      w: 260,
+      h: 130,
+      type: 'source',
+      label: 'Lower Reservoir',
+    });
+    waterSystem.addReservoir({
+      id: 'upper-cistern',
+      x: 880,
+      y: 220,
+      w: 250,
+      h: 130,
+      type: 'cistern',
+      label: 'Upper Cistern',
+      targetCount: 12,
+    });
+    waterSystem.spawnInReservoir(lower, 20);
+  }
+
+  gameState.onChange((nextState, prevState) => {
+    if (nextState === GAME_STATES.PLAYING && prevState !== GAME_STATES.PAUSED) {
+      session.controlAngle = 0;
+      session.temperature = 20;
+      setupDemoBasins();
+    }
+  });
 
   function update(dt) {
     session.spiralAngle += dt * 0.35;
@@ -118,6 +153,7 @@ function bootstrap() {
       } else if (input.wasKeyPressed('KeyR')) {
         session.controlAngle = 0;
         session.temperature = 20;
+        setupDemoBasins();
       } else {
         const rotateSpeed = 2.4;
         if (input.isKeyDown('KeyA') || input.isKeyDown('ArrowLeft')) {
@@ -126,11 +162,11 @@ function bootstrap() {
         if (input.isKeyDown('KeyD') || input.isKeyDown('ArrowRight')) {
           session.controlAngle += rotateSpeed * dt;
         }
-        if (input.pointer.isDown) {
-          session.controlAngle += input.pointer.dx * 0.012;
-        }
         if (input.pointer.wheelDelta !== 0) {
           session.controlAngle += input.pointer.wheelDelta * 0.18;
+        }
+        if (input.pointer.justPressed && waterSystem.parcels.length < 48) {
+          waterSystem.spawnParcel(input.pointer.x, input.pointer.y);
         }
 
         const tempRate = 32;
@@ -140,6 +176,8 @@ function bootstrap() {
         if (input.isKeyDown('KeyQ') || input.isKeyDown('ArrowDown')) {
           session.temperature = Math.max(0, session.temperature - tempRate * dt);
         }
+
+        waterSystem.update(dt);
       }
     } else if (state === GAME_STATES.PAUSED) {
       const hoverResume = input.isPointInRect(uiButtons.pauseResume);
@@ -159,6 +197,7 @@ function bootstrap() {
       ) {
         session.controlAngle = 0;
         session.temperature = 20;
+        setupDemoBasins();
         gameState.restartLevel();
       } else if (
         input.wasKeyPressed('KeyL') ||
@@ -262,38 +301,12 @@ function bootstrap() {
       ctx.textBaseline = 'top';
       ctx.font = '15px Georgia, "Times New Roman", serif';
       ctx.fillText(
-        'Controls: A/D or ←/→ or Drag/Wheel to Rotate · Q/E or ↑/↓ Temperature · R Reset · P/Esc Pause',
+        'Click to drop water parcel · R Reset · P/Esc Pause',
         48,
         82
       );
 
-      // Interactive control verification dial
-      ctx.save();
-      ctx.translate(w / 2, h / 2 + 20);
-      ctx.strokeStyle = PALETTE.inkDark;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(0, 0, 96, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.rotate(session.controlAngle);
-      ctx.strokeStyle = PALETTE.vermilion;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(84, 0);
-      ctx.stroke();
-      ctx.restore();
-
-      ctx.fillStyle = PALETTE.inkSoft;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      ctx.font = '17px Georgia, "Times New Roman", serif';
-      ctx.fillText(
-        `Rotation: ${(session.controlAngle * (180 / Math.PI)).toFixed(0)}°   |   Temperature: ${session.temperature.toFixed(0)}°C`,
-        w / 2,
-        h / 2 + 136
-      );
+      drawWaterSystem(ctx, waterSystem);
 
       if (state === GAME_STATES.PAUSED) {
         ctx.fillStyle = 'rgba(246, 237, 217, 0.86)';
