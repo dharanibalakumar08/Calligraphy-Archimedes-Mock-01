@@ -3,7 +3,7 @@ import { CanvasEngine } from './engine/canvasEngine.js';
 import { GameLoop } from './engine/gameLoop.js';
 import { GAME_STATES, GameStateManager } from './engine/gameState.js';
 import { InputManager } from './engine/inputManager.js';
-import { ArchimedesScrew } from './entities/archimedesScrew.js';
+import { getLevelConfig, loadLevelIntoWorld } from './levels/levelLoader.js';
 import { PumpInteractionSystem } from './physics/pumpInteraction.js';
 import { ThermalSystem } from './physics/thermalSystem.js';
 import { WaterPhysicsSystem } from './physics/waterSystem.js';
@@ -73,8 +73,9 @@ function bootstrap() {
 
   const session = {
     spiralAngle: 0,
-    temperature: 20,
     screws: [],
+    annotations: [],
+    instruction: '',
   };
 
   function selectScrew(targetScrew) {
@@ -83,48 +84,17 @@ function bootstrap() {
     }
   }
 
-  function setupDemoStage() {
-    waterSystem.clear();
-    const lower = waterSystem.addReservoir({
-      id: 'lower-source',
-      x: 150,
-      y: 495,
-      w: 250,
-      h: 135,
-      type: 'source',
-      label: 'Lower Reservoir',
-    });
-    waterSystem.addReservoir({
-      id: 'upper-cistern',
-      x: 845,
-      y: 235,
-      w: 250,
-      h: 135,
-      type: 'cistern',
-      label: 'Upper Cistern',
-      targetCount: 12,
-    });
-    waterSystem.spawnInReservoir(lower, 22);
-
-    // Intake rests inside Lower Reservoir (~340, 565), discharge arcs into Upper Cistern (~855, 225)
-    session.screws = [
-      new ArchimedesScrew({
-        id: 'primary-screw',
-        x: 600,
-        y: 395,
-        length: 620,
-        radius: 28,
-        turns: 6,
-        angle: -0.58,
-        canTilt: true,
-      }),
-    ];
+  function loadCurrentLevel() {
+    const config = getLevelConfig(gameState.currentLevelIndex);
+    const loaded = loadLevelIntoWorld(config, { waterSystem, thermalSystem });
+    session.screws = loaded.screws;
+    session.annotations = loaded.annotations;
+    session.instruction = loaded.instruction;
   }
 
   gameState.onChange((nextState, prevState) => {
     if (nextState === GAME_STATES.PLAYING && prevState !== GAME_STATES.PAUSED) {
-      thermalSystem.reset(20, true);
-      setupDemoStage();
+      loadCurrentLevel();
     }
   });
 
@@ -177,8 +147,7 @@ function bootstrap() {
       if (input.wasKeyPressed('Escape') || input.wasKeyPressed('KeyP')) {
         gameState.togglePause();
       } else if (input.wasKeyPressed('KeyR')) {
-        thermalSystem.reset(20, true);
-        setupDemoStage();
+        loadCurrentLevel();
       } else {
         // Click to select screw
         if (input.pointer.justPressed) {
@@ -256,8 +225,7 @@ function bootstrap() {
         input.wasKeyPressed('KeyR') ||
         (input.pointer.justPressed && hoverRestart)
       ) {
-        session.temperature = 20;
-        setupDemoStage();
+        loadCurrentLevel();
         gameState.restartLevel();
       } else if (
         input.wasKeyPressed('KeyL') ||
@@ -361,10 +329,21 @@ function bootstrap() {
       ctx.textBaseline = 'top';
       ctx.font = '15px Georgia, "Times New Roman", serif';
       ctx.fillText(
-        'D/→ or Drag/Wheel: Lift Water · A/←: Reverse · W/S or ↑/↓: Tilt · R: Reset · P/Esc: Pause',
+        session.instruction || 'D/→ or Drag/Wheel: Lift Water · R: Reset · P/Esc: Pause',
         48,
         82
       );
+
+      // Manuscript margin annotations
+      ctx.save();
+      ctx.fillStyle = 'rgba(74, 63, 53, 0.72)';
+      ctx.font = 'italic 15px Georgia, "Times New Roman", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const note of session.annotations) {
+        ctx.fillText(note.text, note.x, note.y);
+      }
+      ctx.restore();
 
       for (const screw of session.screws) {
         drawArchimedesScrew(ctx, screw);
