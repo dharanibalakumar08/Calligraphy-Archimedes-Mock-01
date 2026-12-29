@@ -92,7 +92,9 @@ export class PumpInteractionSystem {
     if (parcel.screwT >= 1.0) {
       // Eject cleanly from the discharge spout with thermal lift scaling
       const { discharge, dir } = screw.getEndpoints();
-      const baseSpeed = this.dischargeSpeed + Math.max(0, screw.spinVelocity) * 14;
+      const baseDischarge = screw.dischargeSpeed ?? this.dischargeSpeed;
+      const spinFactor = screw.dischargeSpinFactor ?? 14;
+      const baseSpeed = baseDischarge + Math.max(0, screw.spinVelocity) * spinFactor;
       const speed = baseSpeed * (parcel.liftScale ?? 1);
       parcel.state = 'free';
       parcel.capturedBy = null;

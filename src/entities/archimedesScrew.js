@@ -14,6 +14,8 @@ export class ArchimedesScrew {
     entryZoneRadius = 96,
     captureRadius = null,
     guidingForce = 380,
+    dischargeSpeed = null,
+    dischargeSpinFactor = 14,
   } = {}) {
     this.id = id;
     this.x = x;
@@ -34,6 +36,8 @@ export class ArchimedesScrew {
     this.entryZoneRadius = entryZoneRadius;
     this.captureRadius = captureRadius ?? radius + 22;
     this.guidingForce = guidingForce;
+    this.dischargeSpeed = dischargeSpeed;
+    this.dischargeSpinFactor = dischargeSpinFactor;
     this.selected = true;
   }
 
