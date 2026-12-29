@@ -3,6 +3,8 @@ import { LEVELS_MANIFEST } from '../config.js';
 export const GAME_STATES = Object.freeze({
   TITLE: 'TITLE',
   LEVEL_SELECT: 'LEVEL_SELECT',
+  TUTORIAL: 'TUTORIAL',
+  SETTINGS: 'SETTINGS',
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
   LEVEL_FAILED: 'LEVEL_FAILED',

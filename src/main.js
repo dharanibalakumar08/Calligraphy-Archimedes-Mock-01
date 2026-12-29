@@ -1,3 +1,4 @@
+import { SoundEngine } from './audio/soundEngine.js';
 import { GAME_CONFIG, LEVELS_MANIFEST, PALETTE } from './config.js';
 import { CanvasEngine } from './engine/canvasEngine.js';
 import { GameLoop } from './engine/gameLoop.js';
@@ -53,6 +54,7 @@ function bootstrap() {
   const input = new InputManager(engine);
   const gameState = new GameStateManager();
   const progression = new ProgressionSystem();
+  const sound = new SoundEngine();
   const parchment = new ParchmentRenderer(engine.logicalWidth, engine.logicalHeight);
   const waterSystem = new WaterPhysicsSystem();
   const pumpInteraction = new PumpInteractionSystem();
@@ -60,8 +62,10 @@ function bootstrap() {
   const inkHazardSystem = new InkHazardSystem();
 
   const uiButtons = {
-    titleStart: { x: 470, y: 420, w: 340, h: 54 },
-    titleLevels: { x: 470, y: 492, w: 340, h: 50 },
+    titleStart: { x: 470, y: 392, w: 340, h: 52 },
+    titleLevels: { x: 470, y: 458, w: 340, h: 46 },
+    titleTutorial: { x: 470, y: 516, w: 164, h: 44 },
+    titleSettings: { x: 646, y: 516, w: 164, h: 44 },
     levelCards: LEVELS_MANIFEST.map((_, idx) => ({
       x: 240,
       y: 195 + idx * 82,
@@ -69,6 +73,12 @@ function bootstrap() {
       h: 64,
     })),
     levelBack: { x: 520, y: 625, w: 240, h: 46 },
+    settingsMute: { x: 470, y: 290, w: 340, h: 52 },
+    settingsReset: { x: 470, y: 364, w: 340, h: 52 },
+    settingsBack: { x: 520, y: 462, w: 240, h: 46 },
+    hudPause: { x: 760, y: 42, w: 86, h: 32 },
+    hudRestart: { x: 856, y: 42, w: 86, h: 32 },
+    hudMute: { x: 952, y: 42, w: 80, h: 32 },
     pauseResume: { x: 490, y: 310, w: 300, h: 50 },
     pauseRestart: { x: 490, y: 378, w: 300, h: 50 },
     pauseLevels: { x: 490, y: 446, w: 300, h: 50 },
@@ -114,22 +124,72 @@ function bootstrap() {
     const state = gameState.currentState;
     let cursorPointer = false;
 
+    if (input.wasKeyPressed('KeyM')) {
+      sound.toggleMute();
+    }
+
     if (state === GAME_STATES.TITLE) {
       const hoverStart = input.isPointInRect(uiButtons.titleStart);
       const hoverLevels = input.isPointInRect(uiButtons.titleLevels);
-      cursorPointer = hoverStart || hoverLevels;
+      const hoverTutorial = input.isPointInRect(uiButtons.titleTutorial);
+      const hoverSettings = input.isPointInRect(uiButtons.titleSettings);
+      cursorPointer = hoverStart || hoverLevels || hoverTutorial || hoverSettings;
 
       if (
         input.wasKeyPressed('Enter') ||
         input.wasKeyPressed('Space') ||
         (input.pointer.justPressed && hoverStart)
       ) {
-        gameState.startLevel(0);
+        sound.playClick();
+        gameState.startLevel(Math.min(progression.unlockedCount - 1, LEVELS_MANIFEST.length - 1));
       } else if (
         input.wasKeyPressed('KeyL') ||
         (input.pointer.justPressed && hoverLevels)
       ) {
+        sound.playClick();
         gameState.transitionTo(GAME_STATES.LEVEL_SELECT);
+      } else if (
+        input.wasKeyPressed('KeyT') ||
+        (input.pointer.justPressed && hoverTutorial)
+      ) {
+        sound.playClick();
+        gameState.transitionTo(GAME_STATES.TUTORIAL);
+      } else if (
+        input.wasKeyPressed('KeyS') ||
+        (input.pointer.justPressed && hoverSettings)
+      ) {
+        sound.playClick();
+        gameState.transitionTo(GAME_STATES.SETTINGS);
+      }
+    } else if (state === GAME_STATES.TUTORIAL) {
+      const hoverBack = input.isPointInRect(uiButtons.levelBack);
+      cursorPointer = hoverBack;
+      if (
+        input.wasKeyPressed('Escape') ||
+        input.wasKeyPressed('Enter') ||
+        (input.pointer.justPressed && hoverBack)
+      ) {
+        sound.playClick();
+        gameState.transitionTo(GAME_STATES.TITLE);
+      }
+    } else if (state === GAME_STATES.SETTINGS) {
+      const hoverMute = input.isPointInRect(uiButtons.settingsMute);
+      const hoverReset = input.isPointInRect(uiButtons.settingsReset);
+      const hoverBack = input.isPointInRect(uiButtons.settingsBack);
+      cursorPointer = hoverMute || hoverReset || hoverBack;
+
+      if (input.pointer.justPressed && hoverMute) {
+        sound.toggleMute();
+        sound.playClick();
+      } else if (input.pointer.justPressed && hoverReset) {
+        progression.resetProgress();
+        sound.playClick();
+      } else if (
+        input.wasKeyPressed('Escape') ||
+        (input.pointer.justPressed && hoverBack)
+      ) {
+        sound.playClick();
+        gameState.transitionTo(GAME_STATES.TITLE);
       }
     } else if (state === GAME_STATES.LEVEL_SELECT) {
       const hoverBack = input.isPointInRect(uiButtons.levelBack);
@@ -157,10 +217,29 @@ function bootstrap() {
         }
       }
     } else if (state === GAME_STATES.PLAYING) {
-      if (input.wasKeyPressed('Escape') || input.wasKeyPressed('KeyP')) {
+      const hoverPause = input.isPointInRect(uiButtons.hudPause);
+      const hoverRestart = input.isPointInRect(uiButtons.hudRestart);
+      const hoverMute = input.isPointInRect(uiButtons.hudMute);
+      if (hoverPause || hoverRestart || hoverMute) {
+        cursorPointer = true;
+      }
+
+      if (
+        input.wasKeyPressed('Escape') ||
+        input.wasKeyPressed('KeyP') ||
+        (input.pointer.justPressed && hoverPause)
+      ) {
+        sound.playClick();
         gameState.togglePause();
-      } else if (input.wasKeyPressed('KeyR')) {
+      } else if (
+        input.wasKeyPressed('KeyR') ||
+        (input.pointer.justPressed && hoverRestart)
+      ) {
+        sound.playClick();
         loadCurrentLevel();
+      } else if (input.pointer.justPressed && hoverMute) {
+        sound.toggleMute();
+        sound.playClick();
       } else {
         // Click to select screw or toggle a manual water gate
         if (input.pointer.justPressed) {
@@ -222,13 +301,19 @@ function bootstrap() {
         session.levelElapsed += dt;
         thermalSystem.update(dt, waterSystem);
         pumpInteraction.update(dt, waterSystem, session.screws);
+        const prevBlotted = inkHazardSystem.contaminatedCount;
         waterSystem.update(dt);
         inkHazardSystem.update(dt, waterSystem);
+        if (inkHazardSystem.contaminatedCount > prevBlotted) {
+          sound.playBlot();
+        }
 
         const failReason = inkHazardSystem.checkFailure(waterSystem);
         if (failReason) {
+          sound.playFail();
           gameState.failLevel(failReason);
         } else if (pumpInteraction.isLevelComplete(waterSystem)) {
+          sound.playVictory();
           progression.recordCompletion(gameState.currentLevel.id, {
             timeSeconds: session.levelElapsed,
             blotted: inkHazardSystem.contaminatedCount,
@@ -321,7 +406,9 @@ function bootstrap() {
       drawCalligraphyButton(
         ctx,
         uiButtons.titleStart,
-        'Begin Manuscript (Enter)',
+        progression.unlockedCount > 1
+          ? `Continue Folio ${progression.unlockedCount} (Enter)`
+          : 'Begin Manuscript (Enter)',
         input.isPointInRect(uiButtons.titleStart),
         true
       );
@@ -330,6 +417,75 @@ function bootstrap() {
         uiButtons.titleLevels,
         'Select Folio (L)',
         input.isPointInRect(uiButtons.titleLevels),
+        false
+      );
+      drawCalligraphyButton(
+        ctx,
+        uiButtons.titleTutorial,
+        'Tutorial (T)',
+        input.isPointInRect(uiButtons.titleTutorial),
+        false
+      );
+      drawCalligraphyButton(
+        ctx,
+        uiButtons.titleSettings,
+        'Settings (S)',
+        input.isPointInRect(uiButtons.titleSettings),
+        false
+      );
+    } else if (state === GAME_STATES.TUTORIAL) {
+      drawCalligraphyText(ctx, 'Apprentice Guide', w / 2, 108, {
+        font: 'italic 42px Georgia, "Times New Roman", serif',
+      });
+      drawInkDivider(ctx, w / 2, 146, 220);
+
+      const tips = [
+        '1. Rotate the Archimedes Screw: Hold D / → (or drag right / scroll) to lift water clockwise; A / ← to reverse.',
+        '2. Align & Switch Pumps: Click any screw or press Tab to select it. Hold W / S or ↑ / ↓ to tilt its angle.',
+        '3. Thermal Calligraphy: Hold E to warm & expand water for buoyant, higher arcs; hold Q to cool & contract.',
+        '4. Blotting-Ink Spills: Time your lifts past patrolling ink blots. If too many parcels blot, press R to retry.',
+        '5. Seal All Five Folios: Fill every Upper Cistern to its target count to unlock the next Folio and earn 3 Seals.',
+      ];
+      ctx.fillStyle = PALETTE.inkDark;
+      ctx.font = '19px Georgia, "Times New Roman", serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      tips.forEach((line, idx) => {
+        ctx.fillText(line, 130, 220 + idx * 68);
+      });
+
+      drawCalligraphyButton(
+        ctx,
+        uiButtons.levelBack,
+        'Return to Title (Esc)',
+        input.isPointInRect(uiButtons.levelBack),
+        true
+      );
+    } else if (state === GAME_STATES.SETTINGS) {
+      drawCalligraphyText(ctx, 'Studio Settings', w / 2, 130, {
+        font: 'italic 42px Georgia, "Times New Roman", serif',
+      });
+      drawInkDivider(ctx, w / 2, 172, 200);
+
+      drawCalligraphyButton(
+        ctx,
+        uiButtons.settingsMute,
+        sound.muted ? 'Audio: Muted (Click / M)' : 'Audio: Enabled (Click / M)',
+        input.isPointInRect(uiButtons.settingsMute),
+        false
+      );
+      drawCalligraphyButton(
+        ctx,
+        uiButtons.settingsReset,
+        'Reset Saved Campaign Progress',
+        input.isPointInRect(uiButtons.settingsReset),
+        true
+      );
+      drawCalligraphyButton(
+        ctx,
+        uiButtons.settingsBack,
+        'Return to Title (Esc)',
+        input.isPointInRect(uiButtons.settingsBack),
         false
       );
     } else if (state === GAME_STATES.LEVEL_SELECT) {
@@ -406,6 +562,29 @@ function bootstrap() {
       drawWaterSystem(ctx, waterSystem);
       drawInkHazards(ctx, inkHazardSystem);
       drawThermalGauge(ctx, thermalSystem);
+
+      // Compact in-game HUD buttons
+      drawCalligraphyButton(
+        ctx,
+        uiButtons.hudPause,
+        'Pause',
+        input.isPointInRect(uiButtons.hudPause),
+        false
+      );
+      drawCalligraphyButton(
+        ctx,
+        uiButtons.hudRestart,
+        'Reset',
+        input.isPointInRect(uiButtons.hudRestart),
+        false
+      );
+      drawCalligraphyButton(
+        ctx,
+        uiButtons.hudMute,
+        sound.muted ? 'Muted' : 'Sound',
+        input.isPointInRect(uiButtons.hudMute),
+        false
+      );
 
       if (state === GAME_STATES.PAUSED) {
         ctx.fillStyle = 'rgba(246, 237, 217, 0.86)';
