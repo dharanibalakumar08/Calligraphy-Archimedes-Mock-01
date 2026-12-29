@@ -5,6 +5,7 @@ import { GAME_STATES, GameStateManager } from './engine/gameState.js';
 import { InputManager } from './engine/inputManager.js';
 import { ArchimedesScrew } from './entities/archimedesScrew.js';
 import { PumpInteractionSystem } from './physics/pumpInteraction.js';
+import { ThermalSystem } from './physics/thermalSystem.js';
 import { WaterPhysicsSystem } from './physics/waterSystem.js';
 import {
   drawCalligraphyButton,
@@ -14,6 +15,7 @@ import {
 } from './render/calligraphyRenderer.js';
 import { ParchmentRenderer } from './render/parchmentRenderer.js';
 import { drawArchimedesScrew } from './render/screwRenderer.js';
+import { drawThermalGauge } from './render/thermalRenderer.js';
 import { drawWaterSystem } from './render/waterRenderer.js';
 
 function drawArchimedesWatermark(ctx, cx, cy, angle) {
@@ -50,6 +52,7 @@ function bootstrap() {
   const parchment = new ParchmentRenderer(engine.logicalWidth, engine.logicalHeight);
   const waterSystem = new WaterPhysicsSystem();
   const pumpInteraction = new PumpInteractionSystem();
+  const thermalSystem = new ThermalSystem();
 
   const uiButtons = {
     titleStart: { x: 470, y: 420, w: 340, h: 54 },
@@ -120,7 +123,7 @@ function bootstrap() {
 
   gameState.onChange((nextState, prevState) => {
     if (nextState === GAME_STATES.PLAYING && prevState !== GAME_STATES.PAUSED) {
-      session.temperature = 20;
+      thermalSystem.reset(20, true);
       setupDemoStage();
     }
   });
@@ -174,7 +177,7 @@ function bootstrap() {
       if (input.wasKeyPressed('Escape') || input.wasKeyPressed('KeyP')) {
         gameState.togglePause();
       } else if (input.wasKeyPressed('KeyR')) {
-        session.temperature = 20;
+        thermalSystem.reset(20, true);
         setupDemoStage();
       } else {
         // Click to select screw
@@ -219,9 +222,17 @@ function bootstrap() {
           }
         }
 
+        if (input.isKeyDown('KeyE')) {
+          thermalSystem.adjustTemperature(32 * dt);
+        }
+        if (input.isKeyDown('KeyQ')) {
+          thermalSystem.adjustTemperature(-32 * dt);
+        }
+
         for (const screw of session.screws) {
           screw.update(dt);
         }
+        thermalSystem.update(dt, waterSystem);
         pumpInteraction.update(dt, waterSystem, session.screws);
         waterSystem.update(dt);
 
@@ -359,6 +370,7 @@ function bootstrap() {
         drawArchimedesScrew(ctx, screw);
       }
       drawWaterSystem(ctx, waterSystem);
+      drawThermalGauge(ctx, thermalSystem);
 
       if (state === GAME_STATES.PAUSED) {
         ctx.fillStyle = 'rgba(246, 237, 217, 0.86)';

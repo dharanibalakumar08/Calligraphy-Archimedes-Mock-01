@@ -66,9 +66,10 @@ export class PumpInteractionSystem {
   }
 
   _updateCapturedParcel(dt, parcel, screw) {
-    // Advance along screw axis proportional to helical rotation
+    // Advance along screw axis proportional to helical rotation & thermal lift
     const turns = Math.max(1, screw.turns);
-    const liftRate = screw.spinVelocity / (Math.PI * 2 * turns);
+    const liftRate =
+      (screw.spinVelocity / (Math.PI * 2 * turns)) * (parcel.liftScale ?? 1);
 
     // Subtle gravity back-slip when crank is idle on an inclined screw
     const slopeSin = -screw.dirY; // positive when pointing upward

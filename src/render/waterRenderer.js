@@ -97,7 +97,11 @@ export function drawWaterParcel(ctx, parcel) {
   ctx.save();
   const { x, y, radius } = parcel;
 
-  // Watercolor droplet body
+  // Watercolor droplet body tinted by thermal state
+  const temp = parcel.temperature ?? 20;
+  const isWarm = temp > 26;
+  const isCool = temp < 14;
+
   const grad = ctx.createRadialGradient(
     x - radius * 0.3,
     y - radius * 0.3,
@@ -106,9 +110,19 @@ export function drawWaterParcel(ctx, parcel) {
     y,
     radius
   );
-  grad.addColorStop(0, PALETTE.waterHighlight);
-  grad.addColorStop(0.55, PALETTE.waterWarm);
-  grad.addColorStop(1, PALETTE.waterCool);
+  if (isWarm) {
+    grad.addColorStop(0, '#e8f4ef');
+    grad.addColorStop(0.55, '#68b4b0');
+    grad.addColorStop(1, '#397c85');
+  } else if (isCool) {
+    grad.addColorStop(0, '#b8d7f2');
+    grad.addColorStop(0.55, '#3b6d9c');
+    grad.addColorStop(1, '#1d4368');
+  } else {
+    grad.addColorStop(0, PALETTE.waterHighlight);
+    grad.addColorStop(0.55, PALETTE.waterWarm);
+    grad.addColorStop(1, PALETTE.waterCool);
+  }
 
   ctx.fillStyle = grad;
   ctx.beginPath();

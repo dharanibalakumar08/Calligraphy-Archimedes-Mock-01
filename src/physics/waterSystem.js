@@ -128,7 +128,7 @@ export class WaterPhysicsSystem {
         continue;
       }
 
-      p.vy += this.gravity * dt;
+      p.vy += this.gravity * (p.gravityScale ?? 1) * dt;
       p.vx *= Math.pow(this.drag, dt * 60);
       p.vy *= Math.pow(this.drag, dt * 60);
 
