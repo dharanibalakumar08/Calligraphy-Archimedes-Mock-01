@@ -359,8 +359,14 @@ function bootstrap() {
       ctx.restore();
 
       drawThermalZones(ctx, thermalSystem);
+      const thermalPreview = thermalSystem.enabled
+        ? {
+            gravityScale: thermalSystem.getGravityScale(),
+            liftScale: thermalSystem.getLiftScale(),
+          }
+        : null;
       for (const screw of session.screws) {
-        drawArchimedesScrew(ctx, screw);
+        drawArchimedesScrew(ctx, screw, thermalPreview);
       }
       drawWaterSystem(ctx, waterSystem);
       drawInkHazards(ctx, inkHazardSystem);

@@ -81,15 +81,16 @@ export class PumpInteractionSystem {
     parcel.screwT += (liftRate - slip) * dt;
 
     if (parcel.screwT >= 1.0) {
-      // Eject cleanly from the discharge spout
+      // Eject cleanly from the discharge spout with thermal lift scaling
       const { discharge, dir } = screw.getEndpoints();
-      const speed = this.dischargeSpeed + Math.max(0, screw.spinVelocity) * 14;
+      const baseSpeed = this.dischargeSpeed + Math.max(0, screw.spinVelocity) * 14;
+      const speed = baseSpeed * (parcel.liftScale ?? 1);
       parcel.state = 'free';
       parcel.capturedBy = null;
       parcel.x = discharge.x + dir.x * 10;
       parcel.y = discharge.y + dir.y * 10;
       parcel.vx = dir.x * speed + (Math.random() - 0.5) * 14;
-      parcel.vy = dir.y * speed - 24;
+      parcel.vy = dir.y * speed - 24 * (parcel.liftScale ?? 1);
       return;
     }
 

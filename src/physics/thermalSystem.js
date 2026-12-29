@@ -31,6 +31,26 @@ export class ThermalSystem {
     return -((this.neutralTemp - temp) / Math.max(1, this.neutralTemp - this.minTemp));
   }
 
+  getGravityScale(temp = this.temperature) {
+    const norm = this.getNormalized(temp);
+    return norm >= 0 ? 1 - norm * 0.36 : 1 - norm * 0.28;
+  }
+
+  getLiftScale(temp = this.temperature) {
+    const norm = this.getNormalized(temp);
+    return norm >= 0 ? 1 + norm * 0.34 : 1 + norm * 0.22;
+  }
+
+  getStateLabel(temp = this.temperature) {
+    if (temp >= 34) {
+      return 'Expanded · Buoyant';
+    }
+    if (temp <= 14) {
+      return 'Contracted · Dense';
+    }
+    return 'Neutral';
+  }
+
   update(dt, waterSystem) {
     const blend = Math.min(1, dt * 4.5);
 

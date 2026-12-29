@@ -1,6 +1,6 @@
 import { PALETTE } from '../config.js';
 
-export function drawArchimedesScrew(ctx, screw) {
+export function drawArchimedesScrew(ctx, screw, thermalPreview = null) {
   const { x, y, length, radius, turns, angle, spinPhase, selected } = screw;
   const half = length / 2;
   const samples = Math.max(80, Math.round(turns * 24));
@@ -146,20 +146,22 @@ export function drawArchimedesScrew(ctx, screw) {
   // Alignment & trajectory guide for selected screw
   if (selected) {
     const { discharge, dir } = screw.getEndpoints();
+    const gravityScale = thermalPreview?.gravityScale ?? 1;
+    const liftScale = thermalPreview?.liftScale ?? 1;
     ctx.save();
-    ctx.strokeStyle = 'rgba(158, 42, 32, 0.32)';
+    ctx.strokeStyle = 'rgba(158, 42, 32, 0.34)';
     ctx.setLineDash([4, 5]);
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    const speed = 155 + Math.max(0, screw.spinVelocity) * 14;
+    const speed = (155 + Math.max(0, screw.spinVelocity) * 14) * liftScale;
     let px = discharge.x + dir.x * 10;
     let py = discharge.y + dir.y * 10;
     let vx = dir.x * speed;
-    let vy = dir.y * speed - 24;
+    let vy = dir.y * speed - 24 * liftScale;
     ctx.moveTo(px, py);
-    for (let i = 0; i < 12; i += 1) {
+    for (let i = 0; i < 14; i += 1) {
       const step = 0.045;
-      vy += 520 * step;
+      vy += 520 * gravityScale * step;
       px += vx * step;
       py += vy * step;
       ctx.lineTo(px, py);

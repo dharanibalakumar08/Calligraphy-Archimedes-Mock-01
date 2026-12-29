@@ -57,6 +57,13 @@ export function drawThermalGauge(ctx, thermalSystem, x = 1045, y = 48) {
   ctx.lineWidth = 1.6;
   ctx.strokeRect(x, y, w, h);
 
+  // Live expansion/contraction state caption
+  ctx.fillStyle = PALETTE.inkSoft;
+  ctx.font = 'italic 12px Georgia, "Times New Roman", serif';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'top';
+  ctx.fillText(thermalSystem.getStateLabel(), x + w, y + h + 4);
+
   ctx.restore();
 }
 
