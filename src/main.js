@@ -50,6 +50,7 @@ function drawArchimedesWatermark(ctx, cx, cy, angle) {
 
 function bootstrap() {
   const canvas = document.getElementById('game-canvas');
+  const srStatus = document.getElementById('sr-status');
   const engine = new CanvasEngine(canvas);
   const input = new InputManager(engine);
   const gameState = new GameStateManager();
@@ -113,9 +114,15 @@ function bootstrap() {
     session.instruction = loaded.instruction;
   }
 
-  gameState.onChange((nextState, prevState) => {
+  gameState.onChange((nextState, prevState, level) => {
     if (nextState === GAME_STATES.PLAYING && prevState !== GAME_STATES.PAUSED) {
       loadCurrentLevel();
+    }
+    if (srStatus) {
+      srStatus.textContent =
+        nextState === GAME_STATES.PLAYING
+          ? `Playing Folio ${level.id}: ${level.name}`
+          : `State: ${nextState}`;
     }
   });
 
@@ -302,8 +309,19 @@ function bootstrap() {
         thermalSystem.update(dt, waterSystem);
         pumpInteraction.update(dt, waterSystem, session.screws);
         const prevBlotted = inkHazardSystem.contaminatedCount;
+        const prevCollected = waterSystem.reservoirs.reduce(
+          (sum, r) => sum + (r.type === 'cistern' ? r.collectedCount : 0),
+          0
+        );
         waterSystem.update(dt);
         inkHazardSystem.update(dt, waterSystem);
+        const nextCollected = waterSystem.reservoirs.reduce(
+          (sum, r) => sum + (r.type === 'cistern' ? r.collectedCount : 0),
+          0
+        );
+        if (nextCollected > prevCollected) {
+          sound.playWaterDrop();
+        }
         if (inkHazardSystem.contaminatedCount > prevBlotted) {
           sound.playBlot();
         }

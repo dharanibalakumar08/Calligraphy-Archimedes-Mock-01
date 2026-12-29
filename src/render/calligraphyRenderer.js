@@ -166,12 +166,13 @@ export function drawCalligraphyButton(
   ctx.strokeRect(rect.x + 4, rect.y + 4, rect.w - 8, rect.h - 8);
 
   // Label
+  const fontSize = rect.h <= 36 ? 14 : 20;
   ctx.fillStyle = isHovered
     ? PALETTE.parchmentLight
     : isAccent
       ? PALETTE.vermilion
       : PALETTE.inkDark;
-  ctx.font = 'italic 21px Georgia, "Times New Roman", serif';
+  ctx.font = `italic ${fontSize}px Georgia, "Times New Roman", serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 1);
