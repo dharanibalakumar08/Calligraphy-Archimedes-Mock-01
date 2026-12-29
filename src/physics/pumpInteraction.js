@@ -1,0 +1,119 @@
+export class PumpInteractionSystem {
+  constructor(options = {}) {
+    this.capturePadding = options.capturePadding ?? 28;
+    this.suctionStrength = options.suctionStrength ?? 260;
+    this.dischargeSpeed = options.dischargeSpeed ?? 145;
+    this.maxParcelsPerScrew = options.maxParcelsPerScrew ?? 14;
+  }
+
+  update(dt, waterSystem, screws) {
+    const screwCounts = new Map();
+    for (const screw of screws) {
+      screwCounts.set(screw, 0);
+    }
+
+    // Count currently captured parcels per screw
+    for (const p of waterSystem.parcels) {
+      if (p.state === 'captured' && p.capturedBy) {
+        screwCounts.set(p.capturedBy, (screwCounts.get(p.capturedBy) ?? 0) + 1);
+      }
+    }
+
+    for (const p of waterSystem.parcels) {
+      if (p.state === 'contaminated') {
+        continue;
+      }
+
+      if (p.state === 'captured' && p.capturedBy) {
+        this._updateCapturedParcel(dt, p, p.capturedBy);
+        continue;
+      }
+
+      // Allow free parcels (not already settled in a cistern) to be drawn into an active intake
+      if (p.state === 'free') {
+        for (const screw of screws) {
+          if (screw.spinVelocity <= 0.3) {
+            continue;
+          }
+          const currentCount = screwCounts.get(screw) ?? 0;
+          if (currentCount >= this.maxParcelsPerScrew) {
+            continue;
+          }
+
+          const { intake } = screw.getEndpoints();
+          const dx = intake.x - p.x;
+          const dy = intake.y - p.y;
+          const dist = Math.hypot(dx, dy);
+          const suctionRadius = screw.radius + this.capturePadding + 24;
+          const captureRadius = screw.radius + 14;
+
+          if (dist < captureRadius) {
+            p.state = 'captured';
+            p.capturedBy = screw;
+            p.screwT = 0.03;
+            p.vx = 0;
+            p.vy = 0;
+            screwCounts.set(screw, currentCount + 1);
+            break;
+          } else if (dist < suctionRadius && dist > 0.001) {
+            const pull = (1 - dist / suctionRadius) * this.suctionStrength * dt;
+            p.vx += (dx / dist) * pull;
+            p.vy += (dy / dist) * pull;
+          }
+        }
+      }
+    }
+  }
+
+  _updateCapturedParcel(dt, parcel, screw) {
+    // Advance along screw axis proportional to helical rotation
+    const turns = Math.max(1, screw.turns);
+    const liftRate = screw.spinVelocity / (Math.PI * 2 * turns);
+
+    // Subtle gravity back-slip when crank is idle on an inclined screw
+    const slopeSin = -screw.dirY; // positive when pointing upward
+    const slip = Math.abs(screw.spinVelocity) < 0.25 ? Math.max(0, slopeSin) * 0.045 : 0;
+
+    parcel.screwT += (liftRate - slip) * dt;
+
+    if (parcel.screwT >= 1.0) {
+      // Eject cleanly from the discharge spout
+      const { discharge, dir } = screw.getEndpoints();
+      const speed = this.dischargeSpeed + Math.max(0, screw.spinVelocity) * 14;
+      parcel.state = 'free';
+      parcel.capturedBy = null;
+      parcel.x = discharge.x + dir.x * 10;
+      parcel.y = discharge.y + dir.y * 10;
+      parcel.vx = dir.x * speed + (Math.random() - 0.5) * 14;
+      parcel.vy = dir.y * speed - 24;
+      return;
+    }
+
+    if (parcel.screwT <= 0.0) {
+      // Release back at the intake
+      const { intake, dir } = screw.getEndpoints();
+      parcel.state = 'free';
+      parcel.capturedBy = null;
+      parcel.x = intake.x - dir.x * 8;
+      parcel.y = intake.y - dir.y * 8;
+      parcel.vx = -dir.x * 40;
+      parcel.vy = -dir.y * 40;
+      return;
+    }
+
+    // Ride visually inside the helical pocket
+    const helixAngle = parcel.screwT * Math.PI * 2 * turns - screw.spinPhase;
+    const lateral = Math.sin(helixAngle) * (screw.radius - parcel.radius - 3);
+    const pos = screw.pointAt(parcel.screwT, lateral);
+    parcel.x = pos.x;
+    parcel.y = pos.y;
+  }
+
+  isLevelComplete(waterSystem) {
+    const cisterns = waterSystem.reservoirs.filter((r) => r.type === 'cistern');
+    if (cisterns.length === 0) {
+      return false;
+    }
+    return cisterns.every((c) => c.collectedCount >= c.targetCount);
+  }
+}

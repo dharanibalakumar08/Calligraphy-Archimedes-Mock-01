@@ -4,6 +4,7 @@ import { GameLoop } from './engine/gameLoop.js';
 import { GAME_STATES, GameStateManager } from './engine/gameState.js';
 import { InputManager } from './engine/inputManager.js';
 import { ArchimedesScrew } from './entities/archimedesScrew.js';
+import { PumpInteractionSystem } from './physics/pumpInteraction.js';
 import { WaterPhysicsSystem } from './physics/waterSystem.js';
 import {
   drawCalligraphyButton,
@@ -48,6 +49,7 @@ function bootstrap() {
   const gameState = new GameStateManager();
   const parchment = new ParchmentRenderer(engine.logicalWidth, engine.logicalHeight);
   const waterSystem = new WaterPhysicsSystem();
+  const pumpInteraction = new PumpInteractionSystem();
 
   const uiButtons = {
     titleStart: { x: 470, y: 420, w: 340, h: 54 },
@@ -72,38 +74,45 @@ function bootstrap() {
     screws: [],
   };
 
+  function selectScrew(targetScrew) {
+    for (const s of session.screws) {
+      s.selected = s === targetScrew;
+    }
+  }
+
   function setupDemoStage() {
     waterSystem.clear();
     const lower = waterSystem.addReservoir({
       id: 'lower-source',
       x: 150,
-      y: 500,
+      y: 495,
       w: 250,
-      h: 130,
+      h: 135,
       type: 'source',
       label: 'Lower Reservoir',
     });
     waterSystem.addReservoir({
       id: 'upper-cistern',
-      x: 860,
-      y: 220,
+      x: 845,
+      y: 235,
       w: 250,
-      h: 130,
+      h: 135,
       type: 'cistern',
       label: 'Upper Cistern',
       targetCount: 12,
     });
-    waterSystem.spawnInReservoir(lower, 20);
+    waterSystem.spawnInReservoir(lower, 22);
 
+    // Intake rests inside Lower Reservoir (~340, 565), discharge arcs into Upper Cistern (~855, 225)
     session.screws = [
       new ArchimedesScrew({
         id: 'primary-screw',
-        x: 615,
-        y: 410,
-        length: 560,
+        x: 600,
+        y: 395,
+        length: 620,
         radius: 28,
         turns: 6,
-        angle: -0.52,
+        angle: -0.58,
         canTilt: true,
       }),
     ];
@@ -168,6 +177,22 @@ function bootstrap() {
         session.temperature = 20;
         setupDemoStage();
       } else {
+        // Click to select screw
+        if (input.pointer.justPressed) {
+          for (const screw of session.screws) {
+            if (screw.containsPoint(input.pointer.x, input.pointer.y)) {
+              selectScrew(screw);
+              break;
+            }
+          }
+        }
+
+        // Tab to cycle screws
+        if (input.wasKeyPressed('Tab') && session.screws.length > 1) {
+          const idx = session.screws.findIndex((s) => s.selected);
+          selectScrew(session.screws[(idx + 1) % session.screws.length]);
+        }
+
         const activeScrew = session.screws.find((s) => s.selected) ?? session.screws[0];
         if (activeScrew) {
           let spinDir = 0;
@@ -187,17 +212,22 @@ function bootstrap() {
           }
 
           if (input.isKeyDown('KeyW') || input.isKeyDown('ArrowUp')) {
-            activeScrew.tilt(-0.9 * dt);
+            activeScrew.tilt(-0.75 * dt);
           }
           if (input.isKeyDown('KeyS') || input.isKeyDown('ArrowDown')) {
-            activeScrew.tilt(0.9 * dt);
+            activeScrew.tilt(0.75 * dt);
           }
         }
 
         for (const screw of session.screws) {
           screw.update(dt);
         }
+        pumpInteraction.update(dt, waterSystem, session.screws);
         waterSystem.update(dt);
+
+        if (pumpInteraction.isLevelComplete(waterSystem)) {
+          gameState.completeLevel();
+        }
       }
     } else if (state === GAME_STATES.PAUSED) {
       const hoverResume = input.isPointInRect(uiButtons.pauseResume);
@@ -320,15 +350,15 @@ function bootstrap() {
       ctx.textBaseline = 'top';
       ctx.font = '15px Georgia, "Times New Roman", serif';
       ctx.fillText(
-        'A/D or ←/→ or Drag/Wheel: Spin Screw · W/S or ↑/↓: Tilt Pump · R: Reset · P/Esc: Pause',
+        'D/→ or Drag/Wheel: Lift Water · A/←: Reverse · W/S or ↑/↓: Tilt · R: Reset · P/Esc: Pause',
         48,
         82
       );
 
-      drawWaterSystem(ctx, waterSystem);
       for (const screw of session.screws) {
         drawArchimedesScrew(ctx, screw);
       }
+      drawWaterSystem(ctx, waterSystem);
 
       if (state === GAME_STATES.PAUSED) {
         ctx.fillStyle = 'rgba(246, 237, 217, 0.86)';
