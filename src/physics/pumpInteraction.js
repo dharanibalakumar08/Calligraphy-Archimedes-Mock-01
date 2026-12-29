@@ -56,17 +56,21 @@ export class PumpInteractionSystem {
           if (dist < captureRadius) {
             p.state = 'captured';
             p.capturedBy = screw;
-            p.screwT = isForward ? 0.03 : 0.97;
+            p.screwT = isForward ? 0.04 : 0.96;
             p.vx = 0;
             p.vy = 0;
             screwCounts.set(screw, currentCount + 1);
             break;
           } else if (dist < suctionRadius && dist > 0.001) {
-            const strength = screw.guidingForce ?? this.suctionStrength;
-            const factor = 0.35 + 0.65 * (1 - dist / suctionRadius);
-            const pull = factor * strength * dt;
-            p.vx += (dx / dist) * pull;
-            p.vy += (dy / dist) * pull - 65 * factor * dt;
+            // Smooth, reliable guiding velocity toward the pump entrance
+            // that overcomes gravity and prevents balls from bouncing away
+            const proximity = 1 - dist / suctionRadius;
+            const targetSpeed = 140 + proximity * (screw.guidingForce ?? 260);
+            const targetVx = (dx / dist) * targetSpeed;
+            const targetVy = (dy / dist) * targetSpeed;
+            const blend = Math.min(1, dt * (5.5 + proximity * 7));
+            p.vx += (targetVx - p.vx) * blend;
+            p.vy += (targetVy - p.vy) * blend;
           }
         }
       }

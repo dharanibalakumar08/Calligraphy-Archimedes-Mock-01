@@ -26,6 +26,8 @@ export class Reservoir {
     type = 'source', // 'source' | 'cistern'
     label = '',
     targetCount = 12,
+    flowX = 0,
+    flowY = 0,
   }) {
     this.id = id;
     this.x = x;
@@ -35,6 +37,8 @@ export class Reservoir {
     this.type = type;
     this.label = label;
     this.targetCount = targetCount;
+    this.flowX = flowX;
+    this.flowY = flowY;
     this.collectedCount = 0;
     this.visualFill = type === 'source' ? 0.55 : 0;
     this.wavePhase = Math.random() * Math.PI * 2;
@@ -386,12 +390,18 @@ export class WaterPhysicsSystem {
           if (p.vy >= 0 && p.y < floorBottom) {
             p.y = floorTop - p.radius;
             p.vy = -Math.abs(p.vy) * this.bounce;
-            p.vx *= 0.88;
+            p.vx *= 0.97;
             if (r.type === 'cistern' && r.containsPoint(p.x, p.y)) {
               p.state = 'collected';
             }
           }
         }
+      }
+
+      // Gentle natural water current inside source reservoirs
+      if (r.type === 'source' && (r.flowX !== 0 || r.flowY !== 0) && r.containsPoint(p.x, p.y)) {
+        p.vx += r.flowX * 0.016;
+        p.vy += r.flowY * 0.016;
       }
     }
   }

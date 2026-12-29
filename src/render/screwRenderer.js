@@ -167,14 +167,25 @@ export function drawArchimedesScrew(ctx, screw, thermalPreview = null) {
   ctx.fill();
 
   ctx.strokeStyle = isSpinningForward
-    ? 'rgba(46, 111, 142, 0.55)'
-    : 'rgba(46, 111, 142, 0.28)';
+    ? 'rgba(46, 111, 142, 0.7)'
+    : 'rgba(46, 111, 142, 0.32)';
   ctx.setLineDash([5, 5]);
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = isSpinningForward ? 2.2 : 1.5;
   ctx.beginPath();
   ctx.arc(intake.x, intake.y, screw.captureRadius ?? screw.radius + 22, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
+
+  // Animated inward flow indicator when spinning forward
+  if (isSpinningForward) {
+    const pulse = (screw.spinPhase * 0.6) % 1;
+    const ringR = (screw.captureRadius ?? 50) + (1 - pulse) * 34;
+    ctx.strokeStyle = `rgba(46, 111, 142, ${pulse * 0.5})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(intake.x, intake.y, ringR, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.restore();
 
   // Alignment & trajectory guide for selected screw
