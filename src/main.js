@@ -3,6 +3,7 @@ import { CanvasEngine } from './engine/canvasEngine.js';
 import { GameLoop } from './engine/gameLoop.js';
 import { GAME_STATES, GameStateManager } from './engine/gameState.js';
 import { InputManager } from './engine/inputManager.js';
+import { ArchimedesScrew } from './entities/archimedesScrew.js';
 import { WaterPhysicsSystem } from './physics/waterSystem.js';
 import {
   drawCalligraphyButton,
@@ -11,6 +12,7 @@ import {
   drawWaxSeal,
 } from './render/calligraphyRenderer.js';
 import { ParchmentRenderer } from './render/parchmentRenderer.js';
+import { drawArchimedesScrew } from './render/screwRenderer.js';
 import { drawWaterSystem } from './render/waterRenderer.js';
 
 function drawArchimedesWatermark(ctx, cx, cy, angle) {
@@ -66,24 +68,24 @@ function bootstrap() {
 
   const session = {
     spiralAngle: 0,
-    controlAngle: 0,
     temperature: 20,
+    screws: [],
   };
 
-  function setupDemoBasins() {
+  function setupDemoStage() {
     waterSystem.clear();
     const lower = waterSystem.addReservoir({
       id: 'lower-source',
-      x: 140,
+      x: 150,
       y: 500,
-      w: 260,
+      w: 250,
       h: 130,
       type: 'source',
       label: 'Lower Reservoir',
     });
     waterSystem.addReservoir({
       id: 'upper-cistern',
-      x: 880,
+      x: 860,
       y: 220,
       w: 250,
       h: 130,
@@ -92,13 +94,25 @@ function bootstrap() {
       targetCount: 12,
     });
     waterSystem.spawnInReservoir(lower, 20);
+
+    session.screws = [
+      new ArchimedesScrew({
+        id: 'primary-screw',
+        x: 615,
+        y: 410,
+        length: 560,
+        radius: 28,
+        turns: 6,
+        angle: -0.52,
+        canTilt: true,
+      }),
+    ];
   }
 
   gameState.onChange((nextState, prevState) => {
     if (nextState === GAME_STATES.PLAYING && prevState !== GAME_STATES.PAUSED) {
-      session.controlAngle = 0;
       session.temperature = 20;
-      setupDemoBasins();
+      setupDemoStage();
     }
   });
 
@@ -151,32 +165,38 @@ function bootstrap() {
       if (input.wasKeyPressed('Escape') || input.wasKeyPressed('KeyP')) {
         gameState.togglePause();
       } else if (input.wasKeyPressed('KeyR')) {
-        session.controlAngle = 0;
         session.temperature = 20;
-        setupDemoBasins();
+        setupDemoStage();
       } else {
-        const rotateSpeed = 2.4;
-        if (input.isKeyDown('KeyA') || input.isKeyDown('ArrowLeft')) {
-          session.controlAngle -= rotateSpeed * dt;
-        }
-        if (input.isKeyDown('KeyD') || input.isKeyDown('ArrowRight')) {
-          session.controlAngle += rotateSpeed * dt;
-        }
-        if (input.pointer.wheelDelta !== 0) {
-          session.controlAngle += input.pointer.wheelDelta * 0.18;
-        }
-        if (input.pointer.justPressed && waterSystem.parcels.length < 48) {
-          waterSystem.spawnParcel(input.pointer.x, input.pointer.y);
+        const activeScrew = session.screws.find((s) => s.selected) ?? session.screws[0];
+        if (activeScrew) {
+          let spinDir = 0;
+          if (input.isKeyDown('KeyD') || input.isKeyDown('ArrowRight')) {
+            spinDir += 1;
+          }
+          if (input.isKeyDown('KeyA') || input.isKeyDown('ArrowLeft')) {
+            spinDir -= 1;
+          }
+          activeScrew.applySpinInput(spinDir, dt);
+
+          if (input.pointer.isDown) {
+            activeScrew.nudgeSpin(input.pointer.dx * 0.025);
+          }
+          if (input.pointer.wheelDelta !== 0) {
+            activeScrew.nudgeSpin(input.pointer.wheelDelta * 0.35);
+          }
+
+          if (input.isKeyDown('KeyW') || input.isKeyDown('ArrowUp')) {
+            activeScrew.tilt(-0.9 * dt);
+          }
+          if (input.isKeyDown('KeyS') || input.isKeyDown('ArrowDown')) {
+            activeScrew.tilt(0.9 * dt);
+          }
         }
 
-        const tempRate = 32;
-        if (input.isKeyDown('KeyE') || input.isKeyDown('ArrowUp')) {
-          session.temperature = Math.min(80, session.temperature + tempRate * dt);
+        for (const screw of session.screws) {
+          screw.update(dt);
         }
-        if (input.isKeyDown('KeyQ') || input.isKeyDown('ArrowDown')) {
-          session.temperature = Math.max(0, session.temperature - tempRate * dt);
-        }
-
         waterSystem.update(dt);
       }
     } else if (state === GAME_STATES.PAUSED) {
@@ -195,9 +215,8 @@ function bootstrap() {
         input.wasKeyPressed('KeyR') ||
         (input.pointer.justPressed && hoverRestart)
       ) {
-        session.controlAngle = 0;
         session.temperature = 20;
-        setupDemoBasins();
+        setupDemoStage();
         gameState.restartLevel();
       } else if (
         input.wasKeyPressed('KeyL') ||
@@ -301,12 +320,15 @@ function bootstrap() {
       ctx.textBaseline = 'top';
       ctx.font = '15px Georgia, "Times New Roman", serif';
       ctx.fillText(
-        'Click to drop water parcel · R Reset · P/Esc Pause',
+        'A/D or ←/→ or Drag/Wheel: Spin Screw · W/S or ↑/↓: Tilt Pump · R: Reset · P/Esc: Pause',
         48,
         82
       );
 
       drawWaterSystem(ctx, waterSystem);
+      for (const screw of session.screws) {
+        drawArchimedesScrew(ctx, screw);
+      }
 
       if (state === GAME_STATES.PAUSED) {
         ctx.fillStyle = 'rgba(246, 237, 217, 0.86)';
