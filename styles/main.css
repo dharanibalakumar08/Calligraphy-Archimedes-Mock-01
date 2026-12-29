@@ -1,0 +1,59 @@
+:root {
+  --studio-desk: #241b15;
+  --studio-desk-deep: #16100c;
+  --parchment-base: #f4ead5;
+  --parchment-edge: #d8c39e;
+  --ink-primary: #1d1916;
+  --ink-accent: #8b261d;
+  --frame-shadow: rgba(0, 0, 0, 0.55);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at center, var(--studio-desk) 0%, var(--studio-desk-deep) 100%);
+  color: var(--ink-primary);
+  font-family: Georgia, "Times New Roman", serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+.studio-shell {
+  width: 100vw;
+  height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: clamp(8px, 2vw, 24px);
+}
+
+.canvas-frame {
+  position: relative;
+  width: min(100%, calc((100vh - clamp(16px, 4vw, 48px)) * (16 / 9)));
+  aspect-ratio: 16 / 9;
+  max-width: 1280px;
+  max-height: 720px;
+  background: var(--parchment-base);
+  border: 2px solid var(--parchment-edge);
+  border-radius: 6px;
+  box-shadow:
+    0 20px 50px var(--frame-shadow),
+    0 0 0 1px rgba(255, 248, 232, 0.08);
+  overflow: hidden;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
