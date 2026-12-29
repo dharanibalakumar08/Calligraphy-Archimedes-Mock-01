@@ -40,6 +40,17 @@ export function drawInkHazards(ctx, inkHazardSystem) {
     ctx.restore();
   }
 
+  // Flowing ink drip trails
+  for (const d of inkHazardSystem.drips ?? []) {
+    const alpha = Math.max(0, d.life / d.maxLife);
+    ctx.save();
+    ctx.fillStyle = `rgba(18, 15, 18, ${alpha * 0.55})`;
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   // Contamination splash rings
   for (const s of inkHazardSystem.splashes) {
     const alpha = Math.max(0, s.life / s.maxLife);

@@ -37,18 +37,45 @@ export class InkHazardSystem {
   constructor() {
     this.hazards = [];
     this.splashes = [];
+    this.drips = [];
     this.contaminatedCount = 0;
+    this._dripTimer = 0;
   }
 
   reset(hazardConfigs = []) {
     this.hazards = hazardConfigs.map((cfg) => new InkHazard(cfg));
     this.splashes = [];
+    this.drips = [];
     this.contaminatedCount = 0;
+    this._dripTimer = 0;
   }
 
   update(dt, waterSystem) {
+    this._dripTimer += dt;
     for (const h of this.hazards) {
       h.update(dt);
+      if (this._dripTimer > 0.16 && this.drips.length < 32) {
+        this.drips.push({
+          x: h.x + (Math.random() - 0.5) * h.radius * 0.9,
+          y: h.y + h.radius * 0.4,
+          vy: 28 + Math.random() * 24,
+          radius: 2 + Math.random() * 2.5,
+          life: 0.65,
+          maxLife: 0.65,
+        });
+      }
+    }
+    if (this._dripTimer > 0.16) {
+      this._dripTimer = 0;
+    }
+
+    for (let i = this.drips.length - 1; i >= 0; i -= 1) {
+      const d = this.drips[i];
+      d.life -= dt;
+      d.y += d.vy * dt;
+      if (d.life <= 0) {
+        this.drips.splice(i, 1);
+      }
     }
 
     // Update splash rings
@@ -88,5 +115,22 @@ export class InkHazardSystem {
         }
       }
     }
+    return;
+  }
+
+  checkFailure(waterSystem) {
+    if (this.hazards.length === 0) {
+      return null;
+    }
+    const cisterns = waterSystem.reservoirs.filter((r) => r.type === 'cistern');
+    const totalTarget = cisterns.reduce((sum, c) => sum + c.targetCount, 0);
+    const viableParcels = waterSystem.parcels.filter(
+      (p) => p.state !== 'contaminated'
+    ).length;
+
+    if (viableParcels < totalTarget) {
+      return `Only ${viableParcels} clean water parcels remain, but ${totalTarget} are needed.`;
+    }
+    return null;
   }
 }

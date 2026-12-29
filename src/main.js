@@ -218,7 +218,10 @@ function bootstrap() {
         waterSystem.update(dt);
         inkHazardSystem.update(dt, waterSystem);
 
-        if (pumpInteraction.isLevelComplete(waterSystem)) {
+        const failReason = inkHazardSystem.checkFailure(waterSystem);
+        if (failReason) {
+          gameState.failLevel(failReason);
+        } else if (pumpInteraction.isLevelComplete(waterSystem)) {
           gameState.completeLevel();
         }
       }
@@ -244,6 +247,21 @@ function bootstrap() {
         input.wasKeyPressed('KeyL') ||
         (input.pointer.justPressed && hoverLevels)
       ) {
+        gameState.transitionTo(GAME_STATES.LEVEL_SELECT);
+      }
+    } else if (state === GAME_STATES.LEVEL_FAILED) {
+      const hoverRetry = input.isPointInRect(uiButtons.completeNext);
+      const hoverLevels = input.isPointInRect(uiButtons.completeLevels);
+      cursorPointer = hoverRetry || hoverLevels;
+
+      if (
+        input.wasKeyPressed('Enter') ||
+        input.wasKeyPressed('Space') ||
+        input.wasKeyPressed('KeyR') ||
+        (input.pointer.justPressed && hoverRetry)
+      ) {
+        gameState.restartLevel();
+      } else if (input.pointer.justPressed && hoverLevels) {
         gameState.transitionTo(GAME_STATES.LEVEL_SELECT);
       }
     } else if (
@@ -401,6 +419,41 @@ function bootstrap() {
           uiButtons.pauseLevels,
           'Select Folio (L)',
           input.isPointInRect(uiButtons.pauseLevels),
+          false
+        );
+      } else if (state === GAME_STATES.LEVEL_FAILED) {
+        ctx.fillStyle = 'rgba(246, 237, 217, 0.9)';
+        ctx.fillRect(0, 0, w, h);
+        parchment.drawManuscriptFrame(ctx);
+
+        drawCalligraphyText(ctx, 'Folio Blotted', w / 2, 236, {
+          font: 'italic 46px Georgia, "Times New Roman", serif',
+          color: PALETTE.vermilion,
+        });
+        drawInkDivider(ctx, w / 2, 280, 190);
+        drawCalligraphyText(
+          ctx,
+          gameState.failReason || 'Too many water parcels were lost to ink spills.',
+          w / 2,
+          324,
+          {
+            font: '19px Georgia, "Times New Roman", serif',
+            color: PALETTE.inkSoft,
+          }
+        );
+
+        drawCalligraphyButton(
+          ctx,
+          uiButtons.completeNext,
+          'Retry Folio (R / Enter)',
+          input.isPointInRect(uiButtons.completeNext),
+          true
+        );
+        drawCalligraphyButton(
+          ctx,
+          uiButtons.completeLevels,
+          'Select Folio',
+          input.isPointInRect(uiButtons.completeLevels),
           false
         );
       } else if (

@@ -5,6 +5,7 @@ export const GAME_STATES = Object.freeze({
   LEVEL_SELECT: 'LEVEL_SELECT',
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
+  LEVEL_FAILED: 'LEVEL_FAILED',
   LEVEL_COMPLETE: 'LEVEL_COMPLETE',
   GAME_COMPLETE: 'GAME_COMPLETE',
 });
@@ -15,6 +16,7 @@ export class GameStateManager {
     this.previousState = null;
     this.currentLevelIndex = 0;
     this.completedLevels = new Set();
+    this.failReason = '';
     this._listeners = new Set();
   }
 
@@ -54,6 +56,11 @@ export class GameStateManager {
     } else if (this.currentState === GAME_STATES.PAUSED) {
       this.transitionTo(GAME_STATES.PLAYING);
     }
+  }
+
+  failLevel(reason = 'Too many water parcels were blotted by ink.') {
+    this.failReason = reason;
+    this.transitionTo(GAME_STATES.LEVEL_FAILED);
   }
 
   completeLevel() {
