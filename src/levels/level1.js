@@ -3,7 +3,7 @@ export const LEVEL_1 = Object.freeze({
   key: 'first-stroke',
   name: 'The First Stroke',
   instruction:
-    'Hold D / → (or drag right / scroll) to turn the Archimedes screw and lift 10 water parcels into the Upper Cistern.',
+    'Hold D or → (or drag right / scroll) to turn the pump and lift 10 water drops into the Upper Cistern.',
   thermal: {
     enabled: false,
     initialTemp: 20,
@@ -11,9 +11,9 @@ export const LEVEL_1 = Object.freeze({
   reservoirs: [
     {
       id: 'l1-source',
-      x: 165,
+      x: 180,
       y: 500,
-      w: 260,
+      w: 245,
       h: 130,
       type: 'source',
       label: 'Lower Reservoir',
@@ -33,18 +33,22 @@ export const LEVEL_1 = Object.freeze({
   screws: [
     {
       id: 'l1-screw',
-      x: 605,
-      y: 398,
+      x: 590,
+      y: 405,
       length: 615,
-      radius: 28,
-      turns: 6,
-      angle: -0.57,
+      radius: 34,
+      turns: 5,
+      angle: -0.56,
       canTilt: false,
+      entryZoneRadius: 155,
+      captureRadius: 62,
+      guidingForce: 540,
+      maxSpinSpeed: 10.5,
     },
   ],
   annotations: [
-    { text: 'I. Water enters here', x: 295, y: 470 },
-    { text: 'II. Turn crank (D / →)', x: 605, y: 478 },
-    { text: 'III. Fill to seal folio', x: 965, y: 205 },
+    { text: 'Entry Zone — Water pulls in here', x: 305, y: 472 },
+    { text: 'Hold D / → to Lift Water', x: 600, y: 486 },
+    { text: 'Goal: Fill 10 Drops', x: 965, y: 208 },
   ],
 });

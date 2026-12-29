@@ -47,8 +47,11 @@ export class PumpInteractionSystem {
           const dx = mouth.x - p.x;
           const dy = mouth.y - p.y;
           const dist = Math.hypot(dx, dy);
-          const suctionRadius = screw.radius + this.capturePadding + 24;
-          const captureRadius = screw.radius + 14;
+          const suctionRadius = Math.max(
+            screw.radius + this.capturePadding + 24,
+            screw.entryZoneRadius ?? 96
+          );
+          const captureRadius = screw.captureRadius ?? screw.radius + 22;
 
           if (dist < captureRadius) {
             p.state = 'captured';
@@ -59,9 +62,11 @@ export class PumpInteractionSystem {
             screwCounts.set(screw, currentCount + 1);
             break;
           } else if (dist < suctionRadius && dist > 0.001) {
-            const pull = (1 - dist / suctionRadius) * this.suctionStrength * dt;
+            const strength = screw.guidingForce ?? this.suctionStrength;
+            const factor = 0.35 + 0.65 * (1 - dist / suctionRadius);
+            const pull = factor * strength * dt;
             p.vx += (dx / dist) * pull;
-            p.vy += (dy / dist) * pull;
+            p.vy += (dy / dist) * pull - 65 * factor * dt;
           }
         }
       }

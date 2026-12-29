@@ -143,6 +143,40 @@ export function drawArchimedesScrew(ctx, screw, thermalPreview = null) {
 
   ctx.restore();
 
+  // Visible intake entry zone (gentle funnel glow)
+  const entryR = screw.entryZoneRadius ?? 96;
+  const { intake } = screw.getEndpoints();
+  ctx.save();
+  const isSpinningForward = screw.spinVelocity > 0.3;
+  const entryGrad = ctx.createRadialGradient(
+    intake.x,
+    intake.y,
+    screw.radius * 0.4,
+    intake.x,
+    intake.y,
+    entryR
+  );
+  entryGrad.addColorStop(
+    0,
+    isSpinningForward ? 'rgba(87, 160, 184, 0.28)' : 'rgba(87, 160, 184, 0.14)'
+  );
+  entryGrad.addColorStop(1, 'rgba(87, 160, 184, 0)');
+  ctx.fillStyle = entryGrad;
+  ctx.beginPath();
+  ctx.arc(intake.x, intake.y, entryR, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = isSpinningForward
+    ? 'rgba(46, 111, 142, 0.55)'
+    : 'rgba(46, 111, 142, 0.28)';
+  ctx.setLineDash([5, 5]);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(intake.x, intake.y, screw.captureRadius ?? screw.radius + 22, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
   // Alignment & trajectory guide for selected screw
   if (selected) {
     const { discharge, dir } = screw.getEndpoints();

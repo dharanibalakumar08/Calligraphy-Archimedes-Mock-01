@@ -11,6 +11,9 @@ export class ArchimedesScrew {
     maxAngle = -0.15,
     canTilt = true,
     maxSpinSpeed = 9.5,
+    entryZoneRadius = 96,
+    captureRadius = null,
+    guidingForce = 380,
   } = {}) {
     this.id = id;
     this.x = x;
@@ -26,8 +29,11 @@ export class ArchimedesScrew {
     this.spinPhase = 0;
     this.spinVelocity = 0;
     this.maxSpinSpeed = maxSpinSpeed;
-    this.spinAccel = 26;
-    this.spinDamping = 4.2;
+    this.spinAccel = 34;
+    this.spinDamping = 3.2;
+    this.entryZoneRadius = entryZoneRadius;
+    this.captureRadius = captureRadius ?? radius + 22;
+    this.guidingForce = guidingForce;
     this.selected = true;
   }
 
